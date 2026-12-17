@@ -1,1 +1,31 @@
-{"name":"parallax","private":true,"version":"0.1.0","type":"module","scripts":{"dev":"vite apps/web --host 127.0.0.1","build":"tsc --noEmit && vite build apps/web","typecheck":"tsc --noEmit","test":"vitest run","check":"npm run test && npm run build && node smoke.cjs"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"@types/react":"19.2.2","@types/react-dom":"19.2.2","typescript":"5.9.3","vite":"7.2.2","vitest":"4.0.8"}}
+{
+  "name": "parallax",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite apps/web --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build apps/web",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run test && npm run build && node smoke.cjs",
+    "prepare:vision": "node scripts/prepare-vision.mjs",
+    "predev": "npm run prepare:vision",
+    "prebuild": "npm run prepare:vision",
+    "test:browser": "playwright test",
+    "prepare:browser-fixture": "node scripts/prepare-browser-fixture.mjs"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "1.4.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "typescript": "5.9.3",
+    "vite": "7.2.2",
+    "vitest": "4.0.8"
+  }
+}

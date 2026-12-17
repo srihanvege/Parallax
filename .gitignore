@@ -10,3 +10,8 @@ recordings/
 *.sqlite*
 .pytest_cache/
 *.pyc
+apps/web/public/vendor/
+apps/web/public/__test__/
+tests/fixtures/face-test.png
+test-results/
+playwright-report/

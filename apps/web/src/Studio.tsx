@@ -1,79 +1,173 @@
 import { useEffect, useRef, useState } from 'react';
 import { CaptureController } from './capture';
 import { monitorAudio, type AudioMeasurement } from './audio';
+import { monitorFace, type LiveFaceResult } from './liveFace';
+import { BlinkCounter, EyeCalibration, FACE_MAP, type CalibrationMode, type FaceFrame } from './faceGeometry';
+
+const qualityText: Record<FaceFrame['quality'], string> = {
+  tracked:'One face tracked · experimental geometry', 'no-face':'No usable face · face the camera in good light',
+  'multiple-faces':'Multiple faces · measurements paused', 'too-small':'Move closer to the camera',
+  turned:'Face the camera more directly', 'invalid-landmarks':'Landmarks unavailable · adjust lighting and position',
+};
+interface FaceView extends LiveFaceResult { normalized: [number,number] | null; blinks: number }
+const initialCalibration = 'Calibrate open and closed eyes to count blink candidates.';
 
 export function Studio() {
   const [camera, setCamera] = useState(false), [audio, setAudio] = useState(false);
   const [status, setStatus] = useState('Devices off'), [busy, setBusy] = useState(false);
-  const [active, setActive] = useState(false);
+  const [active, setActive] = useState(false), [mirror, setMirror] = useState(true);
   const [measurement, setMeasurement] = useState<AudioMeasurement | null>(null);
-  const stopAudio = useRef<(() => void) | null>(null);
-  const video = useRef<HTMLVideoElement>(null);
-  const mounted = useRef(true);
-  const request = useRef(0);
+  const [face, setFace] = useState<FaceView | null>(null), [faceStatus, setFaceStatus] = useState('Camera disabled');
+  const [calibrationText, setCalibrationText] = useState(initialCalibration);
+  const [calibrating, setCalibrating] = useState(false), [calibrated, setCalibrated] = useState(false);
+  const stopAudio = useRef<(() => void) | null>(null), stopFace = useRef<(() => void) | null>(null);
+  const calibration = useRef(new EyeCalibration()), blinks = useRef(new BlinkCounter());
+  const missingSince = useRef<number | null>(null);
+  const video = useRef<HTMLVideoElement>(null), overlay = useRef<HTMLCanvasElement>(null);
+  const mounted = useRef(true), request = useRef(0);
   const controller = useRef(new CaptureController<MediaStream>(choices => {
-    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Device preview requires a supported browser on localhost or HTTPS.');
-    return navigator.mediaDevices.getUserMedia({video: choices.camera, audio: choices.audio ? {echoCancellation:false, noiseSuppression:false, autoGainControl:false} : false});
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('Live tests require a supported browser on localhost or HTTPS.');
+    return navigator.mediaDevices.getUserMedia({
+      video:choices.camera ? {width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30}} : false,
+      audio:choices.audio ? {echoCancellation:false,noiseSuppression:false,autoGainControl:false} : false,
+    });
   }));
-  const stop = () => {
+  const resetCalibration = () => {
+    calibration.current = new EyeCalibration(); blinks.current = new BlinkCounter(); missingSince.current = null;
+    setCalibrationText(initialCalibration); setCalibrating(false); setCalibrated(false);
+    setFace(old => old ? {...old,normalized:null,blinks:0} : null);
+  };
+  const release = () => {
     request.current += 1;
     stopAudio.current?.(); stopAudio.current = null;
+    stopFace.current?.(); stopFace.current = null;
     controller.current.stop();
     if (video.current) video.current.srcObject = null;
-    setBusy(false); setActive(false); setMeasurement(null); setStatus('Devices off');
+    const canvas = overlay.current;
+    if (canvas) canvas.getContext('2d')?.clearRect(0,0,canvas.width,canvas.height);
+  };
+  const stop = () => {
+    release(); resetCalibration();
+    setBusy(false); setActive(false); setMeasurement(null); setFace(null);
+    setStatus('Devices off'); setFaceStatus('Camera disabled');
   };
   useEffect(() => {
     mounted.current = true;
-    const release = () => stop();
     const hidden = () => {if (document.hidden) stop();};
-    window.addEventListener('pagehide', release);
+    window.addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', hidden);
     return () => {
-      mounted.current = false;
-      request.current += 1;
-      stopAudio.current?.(); stopAudio.current = null;
-      controller.current.stop();
-      window.removeEventListener('pagehide', release);
+      mounted.current = false; release();
+      window.removeEventListener('pagehide', stop);
       document.removeEventListener('visibilitychange', hidden);
     };
   }, []);
-  const start = async () => {
-    const generation = ++request.current;
-    setBusy(true); setStatus('Waiting for browser permission…');
-    try {
-      const stream = await controller.current.start({camera, audio});
-      if (!stream || !mounted.current || generation !== request.current) return;
-      stream.getTracks().forEach(track => track.addEventListener('ended', () => {
-        if (generation === request.current && mounted.current) {stop(); setStatus('Device ended or permission was revoked');}
-      }, {once:true}));
-      if (video.current) video.current.srcObject = stream;
-      if (audio) {
-        stopAudio.current = monitorAudio(stream, frame => {
-          if (mounted.current && generation === request.current) setMeasurement(frame);
-        }, message => {
-          if (mounted.current && generation === request.current) {stop(); setStatus(message);}
-        });
-      }
-      setActive(true); setStatus(audio ? 'Live test active · audio measured locally' : 'Camera preview active · facial measurements coming next');
-    } catch (error) {
-      if (mounted.current && generation === request.current) {stop(); setStatus(error instanceof Error ? error.message : 'Could not access devices');}
-    } finally {
-      if (mounted.current && generation === request.current) setBusy(false);
+  const draw = (frame: FaceFrame) => {
+    const canvas=overlay.current, player=video.current;
+    if (!canvas || !player) return;
+    if (canvas.width !== player.videoWidth) canvas.width=player.videoWidth;
+    if (canvas.height !== player.videoHeight) canvas.height=player.videoHeight;
+    const context=canvas.getContext('2d'); if (!context) return;
+    context.clearRect(0,0,canvas.width,canvas.height);
+    if (frame.quality !== 'tracked') return;
+    context.strokeStyle='#76dfcf'; context.fillStyle='#76dfcf'; context.lineWidth=2;
+    for (const indices of [FACE_MAP.leftEye,FACE_MAP.rightEye]) {
+      context.beginPath(); indices.forEach((i,n) => {
+        const p=frame.points[i]; const x=p.x*canvas.width,y=p.y*canvas.height;
+        if (!n) context.moveTo(x,y); else context.lineTo(x,y);
+      }); context.closePath(); context.stroke();
+    }
+    for (const i of [...FACE_MAP.mouth,...FACE_MAP.irises]) {
+      const p=frame.points[i]; if (!p) continue;
+      context.beginPath(); context.arc(p.x*canvas.width,p.y*canvas.height,2.5,0,Math.PI*2); context.fill();
     }
   };
-  return <section className="studio" aria-labelledby="studio-heading">
-    <p className="eyebrow">STUDIO / LIVE TEST</p>
+  const start = async () => {
+    resetCalibration(); setFace(null); setMeasurement(null);
+    const generation=++request.current;
+    const current=() => mounted.current && generation===request.current;
+    setBusy(true); setStatus('Waiting for browser permission…');
+    try {
+      const stream=await controller.current.start({camera,audio});
+      if (!stream || !current()) return;
+      stream.getTracks().forEach(track => track.addEventListener('ended', () => {
+        if (current()) {stop(); setStatus('Device ended or permission was revoked');}
+      }, {once:true}));
+      if (video.current) video.current.srcObject=stream;
+      if (audio) stopAudio.current=monitorAudio(stream, frame => {
+        if (current()) setMeasurement(frame);
+      }, message => {if (current()) {stop(); setStatus(message);}});
+      setActive(true);
+      if (camera && video.current) {
+        stopFace.current=monitorFace(video.current, result => {
+          if (!current()) return;
+          if (result.frame.quality==='multiple-faces') {stop(); setStatus('More than one face detected. Devices released. Restart when alone.'); return;}
+          const geometry=result.frame.geometry;
+          if (!geometry) missingSince.current ??= result.time;
+          else {
+            if (missingSince.current!==null && result.time-missingSince.current>2000) resetCalibration();
+            missingSince.current=null;
+          }
+          calibration.current.update(result.time,geometry);
+          const normalized=calibration.current.normalize(geometry);
+          blinks.current.update(result.time,normalized?.[0] ?? null,normalized?.[1] ?? null);
+          setFace({...result,normalized,blinks:blinks.current.count});
+          setFaceStatus(qualityText[result.frame.quality]);
+          setCalibrationText(calibration.current.message);
+          setCalibrating(calibration.current.pending!==null);
+          setCalibrated(Boolean(calibration.current.open && calibration.current.closed));
+          draw(result.frame);
+        }, message => {if (current()) setFaceStatus(message);});
+      }
+      setStatus('Live test active · processing on this computer');
+    } catch (error) {
+      if (current()) {stop(); setStatus(error instanceof Error ? error.message : 'Could not access devices');}
+    } finally {if (current()) setBusy(false);}
+  };
+  const calibrate = (mode: CalibrationMode) => {
+    calibration.current.begin(mode); blinks.current=new BlinkCounter();
+    setCalibrating(true); setCalibrationText(calibration.current.message);
+    setFace(old => old ? {...old,normalized:null,blinks:0} : null);
+  };
+  const geometry=face?.frame.geometry;
+  const number=(value: number | null | undefined, digits=2) => value==null ? '—' : value.toFixed(digits);
+  return <section className="studio" id="live" aria-labelledby="studio-heading">
+    <p className="eyebrow">STUDIO / LIVE TEST · EXPERIMENTAL</p>
     <h2 id="studio-heading">See and hear changes live.</h2>
-    <p>Enable your camera and microphone to test live. Audio measurements update as you speak. Nothing is recorded or uploaded; stopping or switching tabs clears the live values and releases devices.</p>
-    <div className="device-choices"><label><input type="checkbox" checked={camera} disabled={busy || active} onChange={e => setCamera(e.target.checked)}/> Camera</label><label><input type="checkbox" checked={audio} disabled={busy || active} onChange={e => setAudio(e.target.checked)}/> Microphone</label></div>
-    <video ref={video} autoPlay playsInline muted hidden={!active || !camera} aria-label="Local camera preview"/>
-    <div className="device-actions"><button disabled={busy || active || (!camera && !audio)} onClick={start}>Start live test</button><button disabled={!busy && !active} onClick={stop}>Stop and release devices</button></div>
-    <p role="status">{status}</p>
-    <div className="live-metrics" aria-label="Live audio measurements">
-      <section><span>Input level</span><strong>{measurement?.levelDb != null ? `${measurement.levelDb.toFixed(1)} dBFS` : '—'}</strong><small>Relative digital level · not sound pressure</small></section>
-      <section><span>Periodic pitch estimate</span><strong>{measurement?.pitchHz != null ? `${Math.round(measurement.pitchHz)} Hz` : '—'}</strong><small>{measurement ? {quiet:'Too quiet for pitch', clipping:'Clipping · lower microphone gain', periodic:'Experimental · 65–400 Hz range', aperiodic:'No stable periodic signal'}[measurement.quality] : 'Enable microphone to begin'}</small></section>
-      <section><span>Facial cues</span><strong>Not available yet</strong><small>Camera currently provides live preview</small></section>
+    <p>Enable your camera and microphone. Watch eye openness, mouth movement, pitch and input level as you speak. Nothing is recorded or uploaded.</p>
+    <div className="device-choices">
+      <label><input type="checkbox" checked={camera} disabled={busy || active} onChange={e => setCamera(e.target.checked)}/> Camera</label>
+      <label><input type="checkbox" checked={audio} disabled={busy || active} onChange={e => setAudio(e.target.checked)}/> Microphone</label>
+      <label><input type="checkbox" checked={mirror} onChange={e => setMirror(e.target.checked)}/> Mirror preview</label>
     </div>
-    <p>Pitch can respond to music or background voices. These measurements do not identify speech, facial cues or deception. Microphone processing can affect values.</p>
+    <div className="device-actions"><button className="primary" disabled={busy || active || (!camera && !audio)} onClick={start}>Start live test</button><button disabled={!busy && !active} onClick={stop}>Stop and release devices</button></div>
+    <p role="status">{status}</p>
+    <div className={`live-workspace ${camera ? 'with-camera' : ''}`}><div className="live-camera-column" hidden={!camera}>
+    <div className={`camera-preview ${mirror ? 'mirrored' : ''}`} hidden={!active || !camera}>
+      <video ref={video} autoPlay playsInline muted aria-label="Local camera preview"/>
+      <canvas ref={overlay} aria-label="Eye and mouth landmark overlay"/>
+    </div>
+    {camera && <div className="face-calibration">
+      <p role="status">{faceStatus}{geometry ? ` · ${face?.processingMs.toFixed(0)} ms inference` : ''}</p>
+      <p>For blink candidates: face the camera, sample open eyes, then sample gently closed eyes. Each step takes two seconds. Left and right refer to your own eyes.</p>
+      <div className="device-actions">
+        <button disabled={!geometry || !active || calibrating} onClick={() => calibrate('open')}>Sample open eyes · 2s</button>
+        <button disabled={!geometry || !active || calibrating} onClick={() => calibrate('closed')}>Sample closed eyes · 2s</button>
+        <button disabled={!active} onClick={resetCalibration}>Reset calibration</button>
+      </div>
+      <p role="status">{calibrationText}</p>
+    </div>}
+    </div>
+    <div className="live-metrics" aria-label="Live measurements">
+      <section><span>Left eye openness</span><strong>{number(geometry?.leftEAR)}</strong><small>Eye aspect ratio · anatomical left</small></section>
+      <section><span>Right eye openness</span><strong>{number(geometry?.rightEAR)}</strong><small>Eye aspect ratio · anatomical right</small></section>
+      <section><span>Mouth opening</span><strong>{number(geometry?.mouthGap)}</strong><small>Lip separation / mouth width</small></section>
+      <section><span>Blink candidates</span><strong>{calibrated && !calibrating && geometry ? face?.blinks ?? 0 : '—'}</strong><small>{calibrated ? 'Since calibration · gaps interrupt candidates' : 'Requires both eye calibration steps'}</small></section>
+      <section><span>Relative iris offset · L / R</span><strong>{number(geometry?.leftIris)} / {number(geometry?.rightIris)}</strong><small>Eye widths · not calibrated gaze direction</small></section>
+      <section><span>Periodic pitch estimate</span><strong>{measurement?.pitchHz != null ? `${Math.round(measurement.pitchHz)} Hz` : '—'}</strong><small>{measurement ? {quiet:'Too quiet for pitch',clipping:'Clipping · lower microphone gain',periodic:'Experimental · 65–400 Hz range',aperiodic:'No stable periodic signal'}[measurement.quality] : 'Enable microphone to begin'}</small></section>
+      <section><span>Input level</span><strong>{measurement?.levelDb != null ? `${measurement.levelDb.toFixed(1)} dBFS` : '—'}</strong><small>Relative digital level · not sound pressure</small></section>
+    </div>
+    </div>
+    <p>Landmarks can be inaccurate with occlusion, glasses, poor lighting or head turns. A second detected face ends the test. Switching tabs clears live values and releases devices. Pitch can respond to background voices or music. These are experimental measurements, not a deception probability.</p>
   </section>;
 }

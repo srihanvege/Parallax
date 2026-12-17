@@ -60,14 +60,16 @@ function App() {
     return () => {clearInterval(timer); document.removeEventListener('visibilitychange', pause);};
   }, [playing, trial]);
   return <main onKeyDown={e => {
-    if ((e.target as HTMLElement).closest('button,input,select,textarea,a,summary')) return;
+    if (!(e.target as HTMLElement).closest('#replay-lab') || (e.target as HTMLElement).closest('button,input,select,textarea,a,summary')) return;
     if (e.key === ' ') {e.preventDefault(); setPlaying(v => !v);}
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {e.preventDefault(); seek(index + (e.key === 'ArrowRight' ? 1 : -1));}
   }} tabIndex={0}>
-    <header><a href="#replay" className="brand">◈ <b>PARALLAX</b><span> / INTERVIEW LAB</span></a><span className="badge">● SYNTHETIC · LOCAL</span></header>
+    <header><a href="#live" className="brand">◈ <b>PARALLAX</b><span> / INTERVIEW LAB</span></a><span className="badge">● LOCAL · EXPERIMENTAL</span></header>
+    <Studio/>
+    <details id="replay-lab" className="replay-lab"><summary>Explore synthetic replay examples</summary>
     <div className="intro"><div><p className="eyebrow">OBSERVE. REPLAY. UNDERSTAND.</p><h1>Inside an answer<span>.</span></h1><p>Seven synchronized traces. One shared timeline.<br/>Explore what changed, and the evidence behind it.</p></div><div className="session"><span>DEMO SESSION / 001</span><strong>Fictional participant</strong><small>3 answers · 5 practice responses</small></div></div>
     <TrialPicker selected={imported ? -1 : selected} onSelect={i => {setPlaying(false); setImported(null); setSelected(i); setIndex(0); setError('');}}/>
-    <article id="replay"><div className="question"><div><p className="eyebrow">{imported ? 'IMPORTED TRIAL' : `QUESTION 0${selected + 1}`} <span> / LINKED REPLAY</span></p><h2>{trial.question}</h2></div><ExportButton trial={trial}/></div>
+    <article id="replay" tabIndex={0}><div className="question"><div><p className="eyebrow">{imported ? 'IMPORTED TRIAL' : `QUESTION 0${selected + 1}`} <span> / LINKED REPLAY</span></p><h2>{trial.question}</h2></div><ExportButton trial={trial}/></div>
       <blockquote>“{trial.answer}”<small>Illustrative transcript · word alignment unavailable</small></blockquote>
       <div className="lane-heading"><span>OBSERVATION / UNIT</span><span>TIME FROM QUESTION END</span><span>AT CURSOR</span></div>
       {trial.labels.map((label, channel) => <SignalLane key={label} trial={trial} channel={channel} index={index}/>)}
@@ -77,12 +79,12 @@ function App() {
     <aside><EvidenceCard title="First word" value={`${seconds(trial.onset_ms)} s`} detail="From question end · click to seek" onClick={firstWord}/><EvidenceCard title="Practice median" value={`${seconds(stats.practice)} s`} detail={`${stats.delta >= 0 ? '+' : ''}${seconds(stats.delta)} s difference · ${trial.practice_ms.length} answers`}/><EvidenceCard title="Face coverage" value={`${Math.round(stats.coverage[0] * 100)}%`} detail="Available samples · iris channel"/><EvidenceCard title="Filled pauses" value={String(stats.fillers)} detail='“Um” matches in illustrative transcript'/></aside>
     <div className="notes"><p><b>Read the gaps.</b> Hatching means a sample is unavailable; it is never treated as zero. EW, MW and SW mean eye, mouth and shoulder widths. Each lane uses its own scale.</p><p>These traces are simulated. Timing or movement cannot establish whether an answer is truthful. No recording or model inference is active.</p></div>
     <details><summary>Inspect source data <span> · {trial.rows.length} samples</span></summary><div className="table-wrap"><table><caption>Synthetic observations at {trial.step_ms} ms intervals</caption><thead><tr><th>Time (s)</th>{trial.labels.map((l, i) => <th key={l}>{l} ({trial.units[i]})</th>)}</tr></thead><tbody>{trial.rows.map((row, i) => <tr key={i}><th>{seconds(i * trial.step_ms)}</th>{row.map((v, c) => <td key={c}>{v === null ? 'Unavailable' : v.toFixed(3)}</td>)}</tr>)}</tbody></table></div></details>
-    <Studio/>
     <footer><label className="import">Import synthetic JSON <input type="file" accept=".json,application/json" onChange={async e => {
       const file = e.target.files?.[0]; if (!file) return;
       try {if (file.size > 5_000_000) throw new Error('File exceeds 5 MB'); const next = parseTrial(JSON.parse(await file.text())); setPlaying(false); setIndex(0); setImported(next); setError('');} catch (err) {setError(err instanceof Error ? err.message : 'Import failed');}
       e.target.value = '';
     }}/></label><span>PARALLAX / REPLAY STUDIO · v0.1</span></footer>{error && <p role="alert">Import failed: {error}</p>}
+    </details>
   </main>;
 }
 createRoot(document.getElementById('root')!).render(<React.StrictMode><App/></React.StrictMode>);
