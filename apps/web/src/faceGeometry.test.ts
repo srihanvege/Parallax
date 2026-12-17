@@ -50,6 +50,16 @@ describe('eye calibration', () => {
     c.begin('closed'); for(let t=3000;t<=5000;t+=100)c.update(t,geometry(.05));
     expect(c.normalize(geometry(.175))?.[0]).toBeCloseTo(.5);
   });
+  it('averages the middle pair and invalidates a failed recalibration', () => {
+    const c=new EyeCalibration(); c.begin('open');
+    for(let i=0;i<16;i++) c.update(i*134,geometry(i<8 ? .30 : .32));
+    expect(c.open?.[0]).toBeCloseTo(.31);
+    c.begin('closed'); for(let t=3000;t<=5000;t+=100)c.update(t,geometry(.05));
+    expect(c.normalize(geometry(.31))?.[0]).toBeCloseTo(1);
+    c.begin('open'); for(let t=6000;t<=8000;t+=100)c.update(t,geometry(.05));
+    expect(c.open).toBeNull(); expect(c.closed).toBeNull();
+    expect(c.normalize(geometry(.3))).toBeNull();
+  });
   it('does not finish on tracking loss or indistinguishable positions', () => {
     const c=new EyeCalibration(); c.begin('open'); c.update(0,null); expect(c.open).toBeNull(); expect(c.pending).toBeNull();
     c.begin('open'); for(let t=0;t<=2000;t+=100)c.update(t,geometry(.3));

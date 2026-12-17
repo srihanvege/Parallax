@@ -67,7 +67,10 @@ export class BlinkCounter {
 }
 export type CalibrationMode = 'open' | 'closed';
 type EyePair = [number, number];
-const median = (values: number[]) => [...values].sort((a,b) => a-b)[Math.floor(values.length / 2)];
+const median = (values: number[]) => {
+  const sorted=[...values].sort((a,b)=>a-b), middle=Math.floor(sorted.length/2);
+  return sorted.length % 2 ? sorted[middle] : (sorted[middle-1]+sorted[middle])/2;
+};
 export class EyeCalibration {
   open: EyePair | null = null;
   closed: EyePair | null = null;
@@ -93,6 +96,7 @@ export class EyeCalibration {
     const open = this.pending === 'open' ? pair : this.open;
     const closed = this.pending === 'closed' ? pair : this.closed;
     if (open && closed && open.some((v,i) => v - closed[i] < .04)) {
+      this.open = null; this.closed = null;
       this.pending = null; this.message = 'Open/closed samples are too similar. Recalibrate both positions.'; return;
     }
     this[this.pending] = pair;
