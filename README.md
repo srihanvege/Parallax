@@ -43,3 +43,21 @@ npm run check
 ```
 
 This runs 13 unit tests, strict TypeScript checking, the production build and original offline demo checks. The standalone `demo.html` also remains usable without installation. See [development log](docs/DEVELOPMENT.md) for phase status. Camera capture, backend processing and trained models remain future work.
+
+
+## Device preview and local API foundation
+
+The Studio panel below replay has separate camera and microphone choices, both off initially. Click **Enable selected devices** to request browser permission. Stop, tab hiding, page exit and revoked permission release the streams. Preview does not record, upload or analyze media. Real hardware compatibility has not yet been tested.
+
+The API currently implements session creation, state transitions, lookup and erasure, with volatile SQLite storage, bounded capacity and typed observation contracts. Media uploads, jobs, retention, API-connected replay and generated TypeScript bindings are not implemented yet.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r services/api/requirements.txt
+.venv/bin/python -m pytest -q tests
+.venv/bin/python -m services.api
+```
+
+The API binds to `127.0.0.1:8000` and prints a new launch token in your terminal. Requests require `Authorization: Bearer <launch-token>`. Host and browser Origin must match `http://127.0.0.1:8000`; cross-origin requests from the separate Vite server are intentionally not integrated yet. Session metadata disappears on process exit even if retention consent is selected. Do not use this foundation to collect research data yet.
+
+Regenerate JSON Schema with `.venv/bin/python -m services.api.export_schema`. GitHub Actions checks replay, API tests and schema drift on pushes and pull requests.

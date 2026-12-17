@@ -44,3 +44,13 @@ The user approved npm cache cleanup. Cleared the regenerable cache, recovered ap
 Validation: `npm run check` passed (13 Vitest tests, strict TypeScript checking, Vite production build, original three-trial smoke checks). Aside browser interaction checks confirmed trial 02 seeks to 2.60 s and trial 03 at 5.00 s displays four unavailable face channels, a wrist value and unavailable chest motion. The 390px viewport exposes a scrollable trial picker and all replay controls; comprehensive visual/accessibility auditing remains future work.
 
 Replaced the temporary Python demo server with the React Vite server on 127.0.0.1:5173. Restart using `npm run dev -- --strictPort`. GitHub remote is https://github.com/srihanvege/Parallax, verified PRIVATE. Startup automation remains unconfigured. Earlier disk-space and dependency-validation blockers are resolved.
+
+## Backend, device preview and CI foundations
+
+Phase 02: added FastAPI endpoints for session creation, lookup, transitions and erasure. SQLite is memory-only with session/observation limits, strict consent dependencies, idempotent observation insertion and content-free erased-session tombstones that block late writes. Authenticated requests check Host/Origin and an 8 KB body limit. Pydantic consent/session/observation schemas are exported under packages/contracts. No upload/job endpoints, durable retention, generated TypeScript or API-to-replay connection yet.
+
+Phase 03: added opt-in Studio camera/audio preview and a generation-guarded stream lifecycle. Pending permission results are stopped after cancellation. Stop, pagehide, tab hiding, component unmount and track-ended events release streams. No recording, prompt delivery, segmentation or synchronization measurements yet. Real hardware has not been exercised.
+
+Phase 12: added GitHub Actions for web/API tests and generated-schema drift. Local validation: 18 frontend tests and 14 API tests pass; TypeScript, production build and legacy demo checks pass. Python 3.14 produces dependency deprecation warnings from FastAPI/Starlette; no application test failures. CI execution status is separate from these local checks.
+
+Next: integrate same-origin session API into Studio, implement fake-media capture acceptance tests and bounded idempotent segment uploads. Other phases remain as listed on the board; this entry is not a claim of completing the twelve-phase roadmap.
