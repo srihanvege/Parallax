@@ -26,3 +26,13 @@ Automatic startup/wake work is NOT configured: available tools expose automation
 No real capture, backend, inference, aligned words or trained model exists. Synthetic sample coverage uses iris availability. Imported signed negative onset remains visible but seeks to earliest available sample. Null means unavailable; the demo export contains no per-sample reason.
 
 Start after dependencies install: npm install, then npm run dev (http://127.0.0.1:5173). Full check: npm run check.
+
+## Additional chat context reviewed
+
+Reviewed the supplied prior-chat export on 2026-12-17. It confirms the existing twelve-phase scope and local React/TypeScript/Vite, Python/FastAPI, SQLite/Parquet architecture. The long Mermaid CSS block is an export artifact, not application code or a styling requirement.
+
+Product priorities retained: synchronized facial/eye/mouth, voice, language and body observations; personal baseline comparisons; measurements that seek to supporting recording timestamps; separate controlled research evaluation. Respiratory motion remains experimental. A possible research paper is an aspiration mentioned by the previous assistant, not a release requirement or evidence of validated results.
+
+The prior-chat example table is illustrative and differs from the actual demo fixtures (for example, six filler words versus one “Um” in trial 02). Preserve fixture-derived calculations; do not substitute those example values or describe them as measured results. Real capture, model inference and trained evaluation remain future work.
+
+The export does not authorize cache deletion, publishing to GitHub, device access or a startup service. Disk-space cleanup approval remains pending; automatic startup work is still not configured.
