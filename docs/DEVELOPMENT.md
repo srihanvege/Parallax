@@ -54,3 +54,11 @@ Phase 03: added opt-in Studio camera/audio preview and a generation-guarded stre
 Phase 12: added GitHub Actions for web/API tests and generated-schema drift. Local validation: 18 frontend tests and 14 API tests pass; TypeScript, production build and legacy demo checks pass. Python 3.14 produces dependency deprecation warnings from FastAPI/Starlette; no application test failures. CI execution status is separate from these local checks.
 
 Next: integrate same-origin session API into Studio, implement fake-media capture acceptance tests and bounded idempotent segment uploads. Other phases remain as listed on the board; this entry is not a claim of completing the twelve-phase roadmap.
+
+## Live-first direction
+
+User explicitly requested live tests instead of recording sessions. Prioritize in-memory camera/audio processing and feedback; defer recording and upload milestones. Added live local microphone level and experimental periodic-pitch estimation (65–400 Hz), updated roughly every 100 ms with one 4096-sample analyzer buffer. No audio-to-speaker connection, persistence or upload. Audio analysis and streams stop on cancellation, tab hiding, page exit, unmount or track ending. Values clear on stop.
+
+Tests cover known pitches at multiple sample rates, silence, DC offset, low amplitude, clipping, seeded noise and cancellation during AudioContext activation. Facial extraction and an experimental deception model are not implemented; the live UI explicitly shows facial cues unavailable. Camera remains preview-only. Next: local face landmarks and quality-gated geometry for blink/lid/mouth measurements; validate against live self-tests. Do not invent a percentage score before a model and calibration exist.
+
+Validation: 29 frontend tests, strict TypeScript, production build and original demo checks pass. Browser live-path test injected a synthetic 180 Hz stream (no hardware access), displayed 180 Hz and -17.0 dBFS, and confirmed Stop clears metrics. Real microphone/voice performance remains unvalidated.
