@@ -1,5 +1,7 @@
 # Development log — 2026-12-17
 
+**Current status:** the live facial/audio measurement base is implemented and locally acceptance-tested. See [LIVE_TESTS.md](LIVE_TESTS.md) for startup, calibration, verified behavior and remaining validation. Entries below are chronological; earlier blockers and phase descriptions may be superseded.
+
 Starter committed as cecc468. React/TypeScript replay source implemented with validated synthetic import/export, shared clock, gap-preserving charts, keyboard controls, data table and computed evidence. Original demo preserved.
 
 Validation: original smoke test passed; Node native TypeScript checks passed for onset 2600 ms, practice delta 1650 ms, four missing face channels at 5 s, wrist continuity, missing chest, 70% face coverage and split SVG paths. Full dependency install, type check, Vitest and production build are blocked by disk ENOSPC. No browser verification yet.
@@ -62,3 +64,16 @@ User explicitly requested live tests instead of recording sessions. Prioritize i
 Tests cover known pitches at multiple sample rates, silence, DC offset, low amplitude, clipping, seeded noise and cancellation during AudioContext activation. Facial extraction and an experimental deception model are not implemented; the live UI explicitly shows facial cues unavailable. Camera remains preview-only. Next: local face landmarks and quality-gated geometry for blink/lid/mouth measurements; validate against live self-tests. Do not invent a percentage score before a model and calibration exist.
 
 Validation: 29 frontend tests, strict TypeScript, production build and original demo checks pass. Browser live-path test injected a synthetic 180 Hz stream (no hardware access), displayed 180 Hz and -17.0 dBFS, and confirmed Stop clears metrics. Real microphone/voice performance remains unvalidated.
+
+
+## Live face measurement base
+
+Added versioned MediaPipe geometry (anatomical eyes, mouth and iris), two-position eye calibration, and gap-aware bilateral blink candidates. Eight geometry/calibration tests cover scale, aspect ratio, roll, face loss, multiple faces, degenerate coordinates, closure duration and calibration failures. Raw ratios are experimental; no emotion or deception inference is implemented.
+
+Integrated pinned MediaPipe 1.4.0 and checksum-verified model v1. The CPU-delegate worker processes one transferable bitmap at a time. All assets are same-origin, frames close after use, and Stop terminates the worker. Quality gates mask bad geometry, stale results are suppressed, long tracking absence requires recalibration, and a detected second face releases all devices. Face and audio metrics update side by side with a landmark overlay; live testing is now the opening screen.
+
+Added Playwright production-build acceptance tests with synthetic camera/audio. Local result: 37 frontend unit tests + 14 backend tests + 8 browser tests pass. Type checking, production build and original demo smoke checks pass. Public test photo produced real model landmarks and live eye/mouth metrics; generated audio showed 180 Hz. Browser checks cover no-face masking, calibration sampling, tracking loss/restart, multi-face stop, denial/cancellation, model-load failure, device loss/tab hiding, no external live-test requests and mobile overflow. Desktop/mobile screenshots inspected. First-load Vite dependency optimization caused a reload; explicit worker dependency prebundling fixes it. ENOSPC while saving artifacts was resolved by previously authorized npm-cache cleanup and disabling large local traces.
+
+Aside was unavailable because its profile was disconnected; browser acceptance used installed Chrome through Playwright. No user's physical devices were activated. The test photo stays in an ignored, test-only path and is not shipped. Added model provenance/license and a manual live self-test guide. Browser CI is being added; its remote execution status must be checked separately.
+
+Next: user self-test on actual devices and cue validation (especially closed-eye calibration/blink reliability), then controlled live prompt trials. Recording/upload work remains deferred at the user's request. A calibrated deception model and reliable individual percentage are not yet available.
