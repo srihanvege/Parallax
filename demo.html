@@ -1,0 +1,40 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Parallax • Replay lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#09141d;color:#edf5f8;font:16px system-ui}main{max-width:1120px;margin:auto;padding:4vw}header,nav,.flex{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header,b,small,output{font:600 13px monospace;letter-spacing:1px;color:#73e4cb}header{border-bottom:1px solid #324552;padding-bottom:20px}h1{font-size:clamp(30px,4vw,48px);letter-spacing:-1.6px;margin:32px 0 8px}p{color:#aec3d0;line-height:1.5}nav{justify-content:start;margin:26px 0 12px}button{font:inherit;color:inherit;background:#162837;padding:10px 16px;border:1px solid #395362;border-radius:9px;cursor:pointer}button[aria-pressed=true],button:hover{background:#73e4cb;color:#09141d}article,section{background:#10212e;border:1px solid #243b49;padding:22px;border-radius:14px}h2{margin:12px 0;font-size:23px}.lane{display:grid;grid-template-columns:120px 1fr 100px;align-items:center;gap:10px;font-size:14px;border-top:1px solid #243b49}.lane span:last-child{text-align:right;font-family:monospace}svg{width:100%;height:55px}input{accent-color:#73e4cb;width:100%;margin:14px 0}aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:14px 0}strong{display:block;font-size:27px;margin:8px 0}section{color:#bed0db;font-size:14px}small{color:#ffca88}@media(max-width:600px){.lane{grid-template-columns:73px 1fr 70px;font-size:12px}article{padding:12px}button{font-size:13px;padding:8px}}
+</style>
+<main><header>◈ PARALLAX / REPLAY LAB <small>SYNTHETIC DATA • OFFLINE</small></header>
+<h1>Inside an answer</h1><p>Scrub through a response. Compare its timing with five practice answers from the same fictional speaker.</p>
+<nav></nav><article><b id=stamp></b><h2></h2><p id=quote></p><div id=lanes></div>
+<input type=range aria-label="Replay time in tenths of seconds" min=0 max=120 value=32>
+<div class=flex><button id=play>Play</button><output></output><button id=jump>First word ↗</button><button id=save>Export JSON ↓</button></div></article>
+<aside></aside><p id=note></p><p>These traces are simulated. A shift in timing or movement cannot establish whether an answer is truthful.</p></main>
+<script>
+const $=s=>document.querySelector(s), practice=[800,1100,950,900,1250];
+const trials=[
+["Where was the card?",10,"It was on the desk next to the blue folder."],
+["What happened after the bell?",26,"Um, I opened the box, then I put the card inside."],
+["Which door did you use?",13,"I used the door on the left, near the stairs."]];
+const labels=["Iris offset","Lid opening","Lip gap","Brow lift","Pitch","Wrist speed","Chest motion"], units=[" EW"," EW"," MW"," EW"," Hz"," SW/s"," px"];
+let trial,rows,timer;
+const slider=$('input'),wave=Math.sin;
+function select(k){
+ stop();trial=k;let [q,on,a]=trials[k];slider.value=on+10;
+ document.querySelectorAll("nav button").forEach((b,i)=>b.setAttribute("aria-pressed",i===k));
+ $('#stamp').textContent='QUESTION 0'+(k+1)+' / 03';$('h2').textContent=q;$('#quote').textContent='“'+a+'”';
+ rows=Array.from({length:121},(_,i)=>{
+ let talk=i>=on&&i<108&&!(k===1&&i>=49&&i<59),lost=k===2&&i>=36&&i<72;
+ return [lost?null:.12*wave(i/9)+.15*k*wave(i/17),lost?null:[24,25,76,77].includes(i)?.03:.29+.02*wave(i/3),lost?null:talk?.21+.15*wave(i*1.4):.02,lost?null:.08+.03*wave(i/4)+.14*Math.exp(-((i-on)**2)/70),talk?154+16*wave(i/4)+7*k:null,.12+.1*wave(i/6)+k*.55*Math.exp(-((i-65)**2)/60),k===2||talk?null:1.3*wave(i/6)]});
+ $('#lanes').innerHTML=labels.map((name,j)=>{
+ let d='',move=true; rows.forEach((r,i)=>{if(r[j]==null){move=true;return}d+=(move?'M':'L')+i*5+' '+(26-(r[j]-[0,.16,.2,.14,160,.55,0][j])*[48,120,100,170,.55,30,14][j]);move=false});
+ return '<div class=lane><span>'+name+'</span><svg aria-hidden=true viewBox="0 0 600 55" preserveAspectRatio=none><path d="M0 26H600" stroke="#314653"/><path d="'+d+'" fill="none" stroke="'+['#76dfcf','#76dfcf','#76dfcf','#76dfcf','#c3acff','#ffca88','#84befc'][j]+'" stroke-width="2" vector-effect="non-scaling-stroke"/><line y2="55" stroke="white"/></svg><span></span></div>'}).join('');
+ let delta=on*100-[...practice].sort((a,b)=>a-b)[2];
+ $('aside').innerHTML=[['First word',on*100+' ms','From question end'],['Practice median','950 ms','Difference '+(delta>0?'+':'')+delta+' ms'],['Face coverage',Math.round(100*rows.filter(r=>r[0]!=null).length/rows.length)+'%','Available samples'],['Filled pauses',(a.match(/\bum\b/ig)||[]).length,'“Um” in transcript']].map(([a,b,c])=>'<section>'+a+'<strong>'+b+'</strong>'+c+'</section>').join('');
+ $('#note').textContent=(k===2?'Face obscured from 3.6 to 7.2 s. Torso motion prevents chest tracking. ':'')+'Gaps indicate unavailable samples. Pitch appears during speech. Chest displacement is hidden during speech. EW, MW and SW denote eye, mouth and shoulder widths.';draw()
+}
+function draw(){let i=+slider.value;$('output').textContent=(i/10).toFixed(1)+' / 12.0 s';document.querySelectorAll('.lane').forEach((l,j)=>{let line=l.querySelector('line');for(let a of ['x1','x2'])line.setAttribute(a,i*5);l.lastChild.textContent=rows[i][j]==null?'—':rows[i][j].toFixed(j===4?0:2)+units[j]})}
+function stop(){clearInterval(timer);timer=null;$('#play').textContent='Play'}
+$('#play').onclick=()=>{if(timer)return stop();if(+slider.value===120)slider.value=0;$('#play').textContent='Pause';timer=setInterval(()=>{slider.stepUp();draw();if(+slider.value===120)stop()},100)};
+slider.oninput=draw;$('#jump').onclick=()=>{stop();slider.value=trials[trial][1];draw()};
+$('#save').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({synthetic:true,question:trials[trial][0],answer:trials[trial][2],onset_ms:trials[trial][1]*100,practice_ms:practice,step_ms:100,labels,units,rows})],{type:'application/json'}));a.download='trial-'+(trial+1)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+trials.forEach((t,i)=>{let b=document.createElement('button');b.textContent=['01 · Recall','02 · Pause','03 · Occlusion'][i];b.onclick=()=>select(i);$('nav').append(b)});select(1)
+</script></html>
