@@ -1,0 +1,42 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "camera": {
+      "default": false,
+      "title": "Camera",
+      "type": "boolean"
+    },
+    "audio": {
+      "default": false,
+      "title": "Audio",
+      "type": "boolean"
+    },
+    "transcription": {
+      "default": false,
+      "title": "Transcription",
+      "type": "boolean"
+    },
+    "torso": {
+      "default": false,
+      "title": "Torso",
+      "type": "boolean"
+    },
+    "retention": {
+      "default": false,
+      "title": "Retention",
+      "type": "boolean"
+    },
+    "research": {
+      "default": false,
+      "title": "Research",
+      "type": "boolean"
+    },
+    "sharing": {
+      "default": false,
+      "title": "Sharing",
+      "type": "boolean"
+    }
+  },
+  "title": "Consent",
+  "type": "object"
+}

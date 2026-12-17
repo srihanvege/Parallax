@@ -8,3 +8,5 @@ __pycache__/
 coverage/
 recordings/
 *.sqlite*
+.pytest_cache/
+*.pyc

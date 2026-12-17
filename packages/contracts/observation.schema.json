@@ -1,0 +1,80 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "default": 1,
+      "maximum": 1,
+      "minimum": 1,
+      "title": "Schema",
+      "type": "integer"
+    },
+    "session": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Session",
+      "type": "string"
+    },
+    "segment": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Segment",
+      "type": "string"
+    },
+    "question": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Question",
+      "type": "string"
+    },
+    "channel": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Channel",
+      "type": "string"
+    },
+    "t_us": {
+      "title": "T Us",
+      "type": "integer"
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Value"
+    },
+    "unit": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Unit",
+      "type": "string"
+    },
+    "status": {
+      "title": "Status",
+      "type": "string"
+    },
+    "extractor": {
+      "maxLength": 128,
+      "minLength": 1,
+      "title": "Extractor",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session",
+    "segment",
+    "question",
+    "channel",
+    "t_us",
+    "value",
+    "unit",
+    "status",
+    "extractor"
+  ],
+  "title": "Observation",
+  "type": "object"
+}

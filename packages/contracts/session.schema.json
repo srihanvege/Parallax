@@ -1,0 +1,67 @@
+{
+  "$defs": {
+    "Consent": {
+      "additionalProperties": false,
+      "properties": {
+        "camera": {
+          "default": false,
+          "title": "Camera",
+          "type": "boolean"
+        },
+        "audio": {
+          "default": false,
+          "title": "Audio",
+          "type": "boolean"
+        },
+        "transcription": {
+          "default": false,
+          "title": "Transcription",
+          "type": "boolean"
+        },
+        "torso": {
+          "default": false,
+          "title": "Torso",
+          "type": "boolean"
+        },
+        "retention": {
+          "default": false,
+          "title": "Retention",
+          "type": "boolean"
+        },
+        "research": {
+          "default": false,
+          "title": "Research",
+          "type": "boolean"
+        },
+        "sharing": {
+          "default": false,
+          "title": "Sharing",
+          "type": "boolean"
+        }
+      },
+      "title": "Consent",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "state": {
+      "title": "State",
+      "type": "string"
+    },
+    "consent": {
+      "$ref": "#/$defs/Consent"
+    }
+  },
+  "required": [
+    "id",
+    "state",
+    "consent"
+  ],
+  "title": "Session",
+  "type": "object"
+}
