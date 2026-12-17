@@ -36,3 +36,11 @@ Product priorities retained: synchronized facial/eye/mouth, voice, language and 
 The prior-chat example table is illustrative and differs from the actual demo fixtures (for example, six filler words versus one “Um” in trial 02). Preserve fixture-derived calculations; do not substitute those example values or describe them as measured results. Real capture, model inference and trained evaluation remain future work.
 
 The export does not authorize cache deletion, publishing to GitHub, device access or a startup service. Disk-space cleanup approval remains pending; automatic startup work is still not configured.
+
+## Installation and launch completed
+
+The user approved npm cache cleanup. Cleared the regenerable cache, recovered approximately 3 GB and installed dependencies successfully. Added package-lock.json for reproducible installs.
+
+Validation: `npm run check` passed (13 Vitest tests, strict TypeScript checking, Vite production build, original three-trial smoke checks). Aside browser interaction checks confirmed trial 02 seeks to 2.60 s and trial 03 at 5.00 s displays four unavailable face channels, a wrist value and unavailable chest motion. The 390px viewport exposes a scrollable trial picker and all replay controls; comprehensive visual/accessibility auditing remains future work.
+
+Replaced the temporary Python demo server with the React Vite server on 127.0.0.1:5173. Restart using `npm run dev -- --strictPort`. GitHub remote is https://github.com/srihanvege/Parallax, verified PRIVATE. Startup automation remains unconfigured. Earlier disk-space and dependency-validation blockers are resolved.

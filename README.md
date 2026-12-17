@@ -25,3 +25,21 @@ Background reading includes [Vrij, Hartwig & Granhag, 2019](https://pubmed.ncbi.
 ## Developer utilities
 
 Three exported trials are in fixtures/. Run `node smoke.cjs` to check the synthetic calculations and JSON export with a simulated DOM. Run `node smoke.cjs --fixtures` to regenerate those files. No npm install is needed. Use a modern Node runtime with Blob support. Browser layout, playback and hardware still require separate testing.
+
+
+## Run the React replay studio
+
+Requires Node 22.12+; verified with Node 24.10.0.
+
+```sh
+npm ci
+npm run dev -- --strictPort
+```
+
+Open http://127.0.0.1:5173. The server binds only to this computer's loopback interface. Select trial 02 and click **First word** for 2.60 s. Select trial 03 and scrub to 5.00 s to inspect missing face channels with available wrist data.
+
+```sh
+npm run check
+```
+
+This runs 13 unit tests, strict TypeScript checking, the production build and original offline demo checks. The standalone `demo.html` also remains usable without installation. See [development log](docs/DEVELOPMENT.md) for phase status. Camera capture, backend processing and trained models remain future work.
