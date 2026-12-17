@@ -5,6 +5,7 @@ import two from '../../../fixtures/trial-2.json';
 import three from '../../../fixtures/trial-3.json';
 import { parseTrial, summarize, signalPath, type Trial } from './model';
 import './style.css';
+import { Studio } from './Studio';
 const trials = [one, two, three].map(parseTrial);
 const names = ['Recall', 'Pause', 'Occlusion'];
 const seconds = (ms: number) => (ms / 1000).toFixed(2);
@@ -76,6 +77,7 @@ function App() {
     <aside><EvidenceCard title="First word" value={`${seconds(trial.onset_ms)} s`} detail="From question end · click to seek" onClick={firstWord}/><EvidenceCard title="Practice median" value={`${seconds(stats.practice)} s`} detail={`${stats.delta >= 0 ? '+' : ''}${seconds(stats.delta)} s difference · ${trial.practice_ms.length} answers`}/><EvidenceCard title="Face coverage" value={`${Math.round(stats.coverage[0] * 100)}%`} detail="Available samples · iris channel"/><EvidenceCard title="Filled pauses" value={String(stats.fillers)} detail='“Um” matches in illustrative transcript'/></aside>
     <div className="notes"><p><b>Read the gaps.</b> Hatching means a sample is unavailable; it is never treated as zero. EW, MW and SW mean eye, mouth and shoulder widths. Each lane uses its own scale.</p><p>These traces are simulated. Timing or movement cannot establish whether an answer is truthful. No recording or model inference is active.</p></div>
     <details><summary>Inspect source data <span> · {trial.rows.length} samples</span></summary><div className="table-wrap"><table><caption>Synthetic observations at {trial.step_ms} ms intervals</caption><thead><tr><th>Time (s)</th>{trial.labels.map((l, i) => <th key={l}>{l} ({trial.units[i]})</th>)}</tr></thead><tbody>{trial.rows.map((row, i) => <tr key={i}><th>{seconds(i * trial.step_ms)}</th>{row.map((v, c) => <td key={c}>{v === null ? 'Unavailable' : v.toFixed(3)}</td>)}</tr>)}</tbody></table></div></details>
+    <Studio/>
     <footer><label className="import">Import synthetic JSON <input type="file" accept=".json,application/json" onChange={async e => {
       const file = e.target.files?.[0]; if (!file) return;
       try {if (file.size > 5_000_000) throw new Error('File exceeds 5 MB'); const next = parseTrial(JSON.parse(await file.text())); setPlaying(false); setIndex(0); setImported(next); setError('');} catch (err) {setError(err instanceof Error ? err.message : 'Import failed');}
