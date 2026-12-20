@@ -8,7 +8,15 @@
 4. Speak and open your mouth. Observe eye aspect ratios, lip-gap / mouth-width ratio, relative iris offsets, experimental pitch and digital input level.
 5. Sample open eyes while keeping them comfortably open for two seconds. Sample closed eyes while gently closing both for two seconds. Blink candidates become available only after both distinct positions pass calibration. Each calibration step resets the candidate count.
 6. Leave the frame: face values should become unavailable, never zero. Return after more than two seconds: recalibrate. A second detected face ends the test and releases all devices.
-7. Stop and confirm the camera indicator turns off and all values clear. Tab hiding, page exit, permission loss and component cleanup also release devices. No media or measurement history is saved.
+7. Stop and confirm the camera indicator turns off and all values clear. Tab hiding, page exit, permission loss and component cleanup also release devices. No media or measurements are written to disk.
+
+## Compare with a short speaking reference
+
+While live input is active, choose **Collect 15-second reference** and describe a familiar room at your usual speaking pace. Continue speaking after collection to compare similar behavior. The table shows each channel's reference median, current value, raw difference and valid-sample coverage. It does not combine cues into a score.
+
+Collection uses 150 fixed 100 ms slots, taking the latest sample for each channel within each slot. A channel needs at least 120 valid slots (80%) for a comparison. Nulls, missing frames, nonfinite values and clipped audio lower coverage; quiet/unvoiced frames do not become zero pitch. Disabled channels are omitted. This is a short exploratory reference, not the five matched practice answers required for a validated behavioral baseline.
+
+Samples are bounded and discarded when collection finishes; only aggregate values remain in memory. Cancel clears collection while leaving devices active. Clear reference, Stop, tab hiding, eye recalibration, or prolonged face-tracking loss removes the reference. No automatic storage or export is performed.
 
 ## What the measurements mean
 
@@ -36,6 +44,6 @@ npm run test:browser
 
 The browser tests serve a production build on port 5174. On macOS they use installed Google Chrome; on Linux install Chromium with `npx playwright install --with-deps chromium`. The fixture preparation command downloads a checksum-pinned public MediaPipe sample image to an ignored test-only path. It is never included in the application or Git. Camera/audio inputs are simulated; no test requests your physical devices.
 
-Verified locally: 38 frontend tests, 14 API tests, strict TypeScript, production build, the original offline demo checks and eight browser acceptance tests. The latter cover real face-model inference on the sample image, 180 Hz audio, open-eye calibration, tracking loss, restart, multiple-face stop, denied/pending permission, failed model load, track-ended/tab-hidden cleanup, no outbound requests during the live test, and mobile layout.
+Verified locally: 44 frontend tests, 14 API tests, strict TypeScript, production build, the original offline demo checks and ten browser acceptance tests. The latter cover real face-model inference on the sample image, 180 Hz audio, open-eye calibration, tracking loss, restart, multiple-face stop, denied/pending permission, failed model load, track-ended/tab-hidden cleanup, no outbound requests during the live test, mobile layout, a 180-to-220 Hz reference comparison showing +40 Hz, and reference cancellation/erasure.
 
 This proves the software path operates on controlled inputs. Real webcam performance, closed-eye calibration across people, blink precision/recall, speech pitch accuracy and behavior-to-deception relationships remain unvalidated. Use the manual self-test above to report failures before collecting research data.

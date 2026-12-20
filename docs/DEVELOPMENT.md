@@ -79,3 +79,12 @@ Aside was unavailable because its profile was disconnected; browser acceptance u
 Next: user self-test on actual devices and cue validation (especially closed-eye calibration/blink reliability), then controlled live prompt trials. Recording/upload work remains deferred at the user's request. A calibrated deception model and reliable individual percentage are not yet available.
 
 Calibration hardening: use the standard averaged median for even sample counts and invalidate prior endpoints if recalibration cannot distinguish open from closed eyes. Regression test added to avoid retaining a seemingly ready calibration after failure.
+
+
+## 2026-12-20 · Session-only speaking reference
+
+Confirmed the prior corrected CI run passed all jobs. Added a 15-second reference with a fixed 100 ms grid and bounded per-channel samples. The latest observation in each slot prevents high-rate camera streams from receiving extra weight. At least 80% valid slots are required per channel; missing and clipped data suppress comparisons instead of becoming zeros. Shows reference median, current value, raw delta and coverage only. No combined score or deception inference.
+
+The UI provides guided speaking instructions, progress, cancel and clear. Stopping/hiding the session, recalibrating eyes, and prolonged face loss clear the reference. Samples are discarded after aggregation; summaries exist only in memory. Six new unit cases cover medians, timing boundaries/order, missing-data thresholds, modality independence and erasure. Browser cases exercise the full 15-second flow with a 180 Hz signal changed to 220 Hz (+40 Hz) and cancellation while input stays live.
+
+Local source writes initially failed with ENOSPC. Cleared the already-authorized npm cache (nearly empty) and removed regenerable build output. Available disk space subsequently recovered enough to run checks. Found 1.6 GB of pip download cache; requested permission to clear it, but have not removed it. No private/user files were deleted.

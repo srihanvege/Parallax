@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CaptureController } from './capture';
 import { monitorAudio, type AudioMeasurement } from './audio';
 import { monitorFace, type LiveFaceResult } from './liveFace';
+import { LiveReference } from './liveReference';
+import { ReferencePanel } from './ReferencePanel';
 import { BlinkCounter, EyeCalibration, FACE_MAP, type CalibrationMode, type FaceFrame } from './faceGeometry';
 
 const qualityText: Record<FaceFrame['quality'], string> = {
@@ -22,6 +24,16 @@ export function Studio() {
   const [calibrating, setCalibrating] = useState(false), [calibrated, setCalibrated] = useState(false);
   const stopAudio = useRef<(() => void) | null>(null), stopFace = useRef<(() => void) | null>(null);
   const calibration = useRef(new EyeCalibration()), blinks = useRef(new BlinkCounter());
+  const reference=useRef(new LiveReference()), referenceTimer=useRef<number | undefined>(undefined);
+  const [,refreshReference]=useState(0);
+  const clearReference=()=>{clearInterval(referenceTimer.current);referenceTimer.current=undefined;reference.current.clear();refreshReference(n=>n+1);};
+  const startReference=()=>{
+    clearInterval(referenceTimer.current);reference.current.start(performance.now(),{camera,audio});refreshReference(n=>n+1);
+    referenceTimer.current=window.setInterval(()=>{
+      reference.current.finish(performance.now());refreshReference(n=>n+1);
+      if(reference.current.phase!=='collecting'){clearInterval(referenceTimer.current);referenceTimer.current=undefined;}
+    },100);
+  };
   const missingSince = useRef<number | null>(null);
   const video = useRef<HTMLVideoElement>(null), overlay = useRef<HTMLCanvasElement>(null);
   const mounted = useRef(true), request = useRef(0);
@@ -33,11 +45,13 @@ export function Studio() {
     });
   }));
   const resetCalibration = () => {
+    clearReference();
     calibration.current = new EyeCalibration(); blinks.current = new BlinkCounter(); missingSince.current = null;
     setCalibrationText(initialCalibration); setCalibrating(false); setCalibrated(false);
     setFace(old => old ? {...old,normalized:null,blinks:0} : null);
   };
   const release = () => {
+    clearInterval(referenceTimer.current); referenceTimer.current=undefined; reference.current.clear();
     request.current += 1;
     stopAudio.current?.(); stopAudio.current = null;
     stopFace.current?.(); stopFace.current = null;
@@ -95,7 +109,10 @@ export function Studio() {
       }, {once:true}));
       if (video.current) video.current.srcObject=stream;
       if (audio) stopAudio.current=monitorAudio(stream, frame => {
-        if (current()) setMeasurement(frame);
+        if (current()) {
+          reference.current.add(performance.now(),{pitchHz:frame.pitchHz,levelDb:frame.quality==='clipping' ? null : frame.levelDb});
+          setMeasurement(frame);
+        }
       }, message => {if (current()) {stop(); setStatus(message);}});
       setActive(true);
       if (camera && video.current) {
@@ -103,7 +120,11 @@ export function Studio() {
           if (!current()) return;
           if (result.frame.quality==='multiple-faces') {stop(); setStatus('More than one face detected. Devices released. Restart when alone.'); return;}
           const geometry=result.frame.geometry;
-          if (!geometry) missingSince.current ??= result.time;
+          reference.current.add(result.time,{leftEAR:geometry?.leftEAR ?? null,rightEAR:geometry?.rightEAR ?? null,mouthGap:geometry?.mouthGap ?? null});
+          if (!geometry) {
+            missingSince.current ??= result.time;
+            if(result.time-missingSince.current>2000 && reference.current.phase!=='idle') clearReference();
+          }
           else {
             if (missingSince.current!==null && result.time-missingSince.current>2000) resetCalibration();
             missingSince.current=null;
@@ -125,6 +146,7 @@ export function Studio() {
     } finally {if (current()) setBusy(false);}
   };
   const calibrate = (mode: CalibrationMode) => {
+    clearReference();
     calibration.current.begin(mode); blinks.current=new BlinkCounter();
     setCalibrating(true); setCalibrationText(calibration.current.message);
     setFace(old => old ? {...old,normalized:null,blinks:0} : null);
@@ -151,8 +173,8 @@ export function Studio() {
       <p role="status">{faceStatus}{geometry ? ` · ${face?.processingMs.toFixed(0)} ms inference` : ''}</p>
       <p>For blink candidates: face the camera, sample open eyes, then sample gently closed eyes. Each step takes two seconds. Left and right refer to your own eyes.</p>
       <div className="device-actions">
-        <button disabled={!geometry || !active || calibrating} onClick={() => calibrate('open')}>Sample open eyes · 2s</button>
-        <button disabled={!geometry || !active || calibrating} onClick={() => calibrate('closed')}>Sample closed eyes · 2s</button>
+        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting'} onClick={() => calibrate('open')}>Sample open eyes · 2s</button>
+        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting'} onClick={() => calibrate('closed')}>Sample closed eyes · 2s</button>
         <button disabled={!active} onClick={resetCalibration}>Reset calibration</button>
       </div>
       <p role="status">{calibrationText}</p>
@@ -168,6 +190,9 @@ export function Studio() {
       <section><span>Input level</span><strong>{measurement?.levelDb != null ? `${measurement.levelDb.toFixed(1)} dBFS` : '—'}</strong><small>Relative digital level · not sound pressure</small></section>
     </div>
     </div>
+    <ReferencePanel reference={reference.current} progress={reference.current.progress(performance.now())}
+      current={{leftEAR:geometry?.leftEAR ?? null,rightEAR:geometry?.rightEAR ?? null,mouthGap:geometry?.mouthGap ?? null,pitchHz:measurement?.pitchHz ?? null,levelDb:measurement?.quality==='clipping' ? null : measurement?.levelDb ?? null}}
+      enabled={active && !busy && !calibrating && (audio || Boolean(geometry))} onStart={startReference} onClear={clearReference}/>
     <p>Landmarks can be inaccurate with occlusion, glasses, poor lighting or head turns. A second detected face ends the test. Switching tabs clears live values and releases devices. Pitch can respond to background voices or music. These are experimental measurements, not a deception probability.</p>
   </section>;
 }

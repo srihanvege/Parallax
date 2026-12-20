@@ -35,7 +35,7 @@ test.beforeEach(async ({page}) => {
         const audio=new AudioContext(), oscillator=audio.createOscillator(), gain=audio.createGain(), output=audio.createMediaStreamDestination();
         oscillator.frequency.value=180; gain.gain.value=.2; oscillator.connect(gain); gain.connect(output); oscillator.start();
         await audio.resume(); output.stream.getTracks().forEach(track=>stream.addTrack(track));
-        Object.assign(window,{testAudio:audio});
+        Object.assign(window,{testAudio:audio,testOscillator:oscillator});
       }
       streams.push(stream); return stream;
     }});
@@ -153,4 +153,36 @@ test('device loss and page hiding clear values and release streams', async ({pag
   await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:true}); document.dispatchEvent(new Event('visibilitychange'));});
   await expect(page.locator('.studio')).toContainText('Devices off');
   expect(await page.evaluate(()=> (window as any).testHarness.streams.every((s:MediaStream)=>s.getTracks().every(t=>t.readyState==='ended')))).toBe(true);
+});
+
+
+test('speaking reference compares a known pitch change and clears on stop', async ({page}) => {
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'Collect 15-second reference'})).toBeDisabled();
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.live-metrics')).toContainText('180 Hz');
+  await page.getByRole('button',{name:'Collect 15-second reference'}).click();
+  await expect(page.getByRole('progressbar',{name:'Reference collection progress'})).toBeVisible();
+  await expect(page.locator('.reference-panel')).toContainText('Reference ready',{timeout:22000});
+  const pitch=page.locator('.reference-panel tbody tr').filter({hasText:'Periodic pitch'});
+  await expect(pitch.locator('td').nth(0)).toHaveText('180.0');
+  await page.evaluate(()=> (window as any).testOscillator.frequency.value=220);
+  await expect(pitch.locator('td').nth(1)).toHaveText('220.0');
+  await expect(pitch.locator('td').nth(2)).toHaveText('+40.0');
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  await expect(page.locator('.reference-panel table')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Clear reference'})).toBeDisabled();
+});
+
+test('canceling reference leaves live input running', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await page.getByRole('button',{name:'Collect 15-second reference'}).click();
+  await page.getByRole('button',{name:'Cancel reference'}).click();
+  await expect(page.getByRole('progressbar',{name:'Reference collection progress'})).toHaveCount(0);
+  await expect(page.locator('.live-metrics')).toContainText('180 Hz');
+  await expect(page.getByRole('button',{name:'Collect 15-second reference'})).toBeEnabled();
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
 });

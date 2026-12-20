@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --strictPort
 ```
 
-Open **http://127.0.0.1:5173**, select Camera and/or Microphone, and click **Start live test**. For blink candidates, sample open and closed eyes for two seconds each. All processing stays on this computer. No recordings or live measurement history are saved. Stop releases devices and clears values.
+Open **http://127.0.0.1:5173**, select Camera and/or Microphone, and click **Start live test**. For blink candidates, sample open and closed eyes for two seconds each. All processing stays on this computer. No recordings or measurements are written to disk. An optional speaking reference keeps samples briefly in memory, then retains only summary values until Stop. Stop releases devices and clears values.
 
 The model and runtime load from the local app. A checksum-verified model is included, and the pinned runtime is prepared automatically before dev/build. First startup may take a few seconds.
 
@@ -20,6 +20,7 @@ The model and runtime load from the local app. A checksum-verified model is incl
 - Live eye openness, mouth opening, relative iris offset and an eye/mouth overlay.
 - Calibrated bilateral blink candidates with tracking-gap protection.
 - Live microphone level and experimental periodic pitch.
+- A 15-second personal speaking reference with per-channel medians, coverage and raw live differences.
 - Explicit missing values, model/device errors, multiple-face shutdown and safe stop/restart.
 - Responsive live-first UI; original synthetic replay remains in an expandable section and in standalone `demo.html`.
 - Separate local API foundation with consent-gated session state, volatile SQLite, erasure and typed observation schemas.
