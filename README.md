@@ -56,4 +56,4 @@ The API binds to `127.0.0.1:8000` and prints a per-launch token. Requests requir
 
 Current priority is live testing rather than recording/upload workflows. Next: validate live cues with opt-in self-tests, collect independent controlled pilot data, and improve quality gates. Guided in-memory experiments and an offline evaluation baseline are implemented. A meaningful deception percentage requires training, independent evaluation and probability calibration; the base does not fabricate one.
 
-The [development log](docs/DEVELOPMENT.md) tracks milestones and commits. The original [prompt book](PROMPTS.md) and [system design](docs/02_SYSTEM.md) remain references for later phases. Startup automation is not configured.
+The [phase status](docs/STATUS.md) distinguishes working features from unfinished research. The [development log](docs/DEVELOPMENT.md) tracks milestones and commits. The original [prompt book](PROMPTS.md) and [system design](docs/02_SYSTEM.md) remain references for later phases. Startup automation is not configured.
