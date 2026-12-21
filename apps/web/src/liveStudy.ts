@@ -21,7 +21,7 @@ export function makeStudyPlan(seed:number,cohort:number):StudyTrial[] {
     const free=shuffle([0,1,2,3,5,6,7,8].filter(c=>c!==chosen.cell),rng);
     const distractions=[['key','⚿'],['card','▤'],['purple diamond','◆'],['orange ring','○'],['black cross','✚']];
     for(let i=0;i<(difficulty==='hard'?5:1);i++)items.push({name:distractions[i][0],symbol:distractions[i][1],cell:free[i]});
-    return {id:`${practice?'practice':'trial'}-${n+1}`,family:`${practice?'practice':'scene'}-${String(n).padStart(2,'0')}`,practice,instruction,difficulty,scene:items,prompt:`Where was the ${name} relative to the cup? Answer in a full sentence.`,expected:`The ${name} was ${chosen.relation} of the cup.`};
+    return {id:`${practice?'practice':'trial'}-${n+1}`,family:`${practice?'practice':'scene'}-${String(n).padStart(2,'0')}`,practice,instruction,difficulty,scene:items,prompt:`Where was the ${name} relative to the cup? Answer in a full sentence.`,expected:`The ${name} was ${chosen.relation==='left'||chosen.relation==='right'?`${chosen.relation} of`:chosen.relation} the cup.`};
   };
   const practice=Array.from({length:5},(_,i)=>scene(i,true));
   const trials=Array.from({length:24},(_,i)=>scene(i,false));
@@ -31,7 +31,7 @@ export function makeStudyPlan(seed:number,cohort:number):StudyTrial[] {
 export class LiveStudy {
   phase:'idle'|'scene'|'instruction'|'answer'|'review'|'break'|'complete'='idle';
   plan:StudyTrial[]=[];results:StudyResult[]=[];index=0;seed=0;cohort=0;participant='';
-  sceneStarted=0;answerStarted=0;pending:StudyResult|null=null;
+  sceneStarted=0;answerStarted=0;session='';pending:StudyResult|null=null;
   private signals:TrialSignals|null=null;
   private devices={camera:false,audio:false};
   get current(){return this.plan[this.index];}
@@ -39,7 +39,7 @@ export class LiveStudy {
     if(!/^[a-zA-Z0-9_-]{3,40}$/.test(participant))throw new Error('Use a participant code of 3–40 letters, numbers, underscores or hyphens');
     if(!devices.camera&&!devices.audio)throw new Error('Start live devices first');
     if(!Number.isFinite(now)||now<0)throw new Error('Invalid clock');
-    const plan=makeStudyPlan(seed,cohort);this.clear();this.plan=plan;this.seed=seed;this.cohort=cohort;this.participant=participant;this.devices={...devices};this.phase='scene';this.sceneStarted=now;
+    const plan=makeStudyPlan(seed,cohort);this.clear();this.plan=plan;this.seed=seed;this.cohort=cohort;this.participant=participant;this.session=crypto.randomUUID();this.devices={...devices};this.phase='scene';this.sceneStarted=now;
   }
   tick(now:number){
     if(this.phase==='scene'&&now-this.sceneStarted>=5000)this.phase='instruction';
@@ -89,7 +89,7 @@ export class LiveStudy {
       const trial=this.plan.find(t=>t.id===result.id)!;
       return {trial_id:result.id,instruction:trial.instruction,difficulty:trial.difficulty,compliance:result.review?.compliance??'unsure',factual_match:result.review?.factualMatch??'unsure'};
     });
-    return {schema:1,source:'live-unvalidated',protocol:'memory-grid-v1',seed:this.seed,cohort:this.cohort,complete:this.phase==='complete',model:'mediapipe-face-landmarker-v1',features,assignments};
+    return {schema:1,source:'live-unvalidated',protocol:'memory-grid-v1',session:this.session,seed:this.seed,cohort:this.cohort,complete:this.phase==='complete',model:'mediapipe-face-landmarker-v1',features,assignments};
   }
-  clear(){this.phase='idle';this.plan=[];this.results=[];this.pending=null;this.signals=null;this.index=0;this.seed=0;this.cohort=0;this.participant='';this.sceneStarted=0;this.answerStarted=0;this.devices={camera:false,audio:false};}
+  clear(){this.phase='idle';this.plan=[];this.results=[];this.pending=null;this.signals=null;this.index=0;this.seed=0;this.cohort=0;this.participant='';this.session='';this.sceneStarted=0;this.answerStarted=0;this.devices={camera:false,audio:false};}
 }

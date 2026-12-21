@@ -4,6 +4,8 @@ import { monitorAudio, type AudioMeasurement } from './audio';
 import { monitorFace, type LiveFaceResult } from './liveFace';
 import { LiveReference } from './liveReference';
 import { ReferencePanel } from './ReferencePanel';
+import { LiveStudy } from './liveStudy';
+import { StudyPanel } from './StudyPanel';
 import { BlinkCounter, EyeCalibration, FACE_MAP, type CalibrationMode, type FaceFrame } from './faceGeometry';
 
 const qualityText: Record<FaceFrame['quality'], string> = {
@@ -24,6 +26,8 @@ export function Studio() {
   const [calibrating, setCalibrating] = useState(false), [calibrated, setCalibrated] = useState(false);
   const stopAudio = useRef<(() => void) | null>(null), stopFace = useRef<(() => void) | null>(null);
   const calibration = useRef(new EyeCalibration()), blinks = useRef(new BlinkCounter());
+  const study=useRef(new LiveStudy());
+  const [,refreshStudy]=useState(0);
   const reference=useRef(new LiveReference()), referenceTimer=useRef<number | undefined>(undefined);
   const [,refreshReference]=useState(0);
   const clearReference=()=>{clearInterval(referenceTimer.current);referenceTimer.current=undefined;reference.current.clear();refreshReference(n=>n+1);};
@@ -52,6 +56,7 @@ export function Studio() {
   };
   const release = () => {
     clearInterval(referenceTimer.current); referenceTimer.current=undefined; reference.current.clear();
+    study.current.clear();
     request.current += 1;
     stopAudio.current?.(); stopAudio.current = null;
     stopFace.current?.(); stopFace.current = null;
@@ -110,7 +115,8 @@ export function Studio() {
       if (video.current) video.current.srcObject=stream;
       if (audio) stopAudio.current=monitorAudio(stream, frame => {
         if (current()) {
-          reference.current.add(performance.now(),{pitchHz:frame.pitchHz,levelDb:frame.quality==='clipping' ? null : frame.levelDb});
+          const values={pitchHz:frame.pitchHz,levelDb:frame.quality==='clipping' ? null : frame.levelDb};
+          reference.current.add(performance.now(),values);study.current.add(performance.now(),values);
           setMeasurement(frame);
         }
       }, message => {if (current()) {stop(); setStatus(message);}});
@@ -120,6 +126,7 @@ export function Studio() {
           if (!current()) return;
           if (result.frame.quality==='multiple-faces') {stop(); setStatus('More than one face detected. Devices released. Restart when alone.'); return;}
           const geometry=result.frame.geometry;
+          study.current.add(result.time,{leftEAR:geometry?.leftEAR ?? null,rightEAR:geometry?.rightEAR ?? null,mouthGap:geometry?.mouthGap ?? null});
           reference.current.add(result.time,{leftEAR:geometry?.leftEAR ?? null,rightEAR:geometry?.rightEAR ?? null,mouthGap:geometry?.mouthGap ?? null});
           if (!geometry) {
             missingSince.current ??= result.time;
@@ -153,7 +160,7 @@ export function Studio() {
   };
   const geometry=face?.frame.geometry;
   const number=(value: number | null | undefined, digits=2) => value==null ? '—' : value.toFixed(digits);
-  return <section className="studio" id="live" aria-labelledby="studio-heading">
+  return <section className={`studio ${study.current.phase==='answer'?'is-answering':''}`} id="live" aria-labelledby="studio-heading">
     <p className="eyebrow">STUDIO / LIVE TEST · EXPERIMENTAL</p>
     <h2 id="studio-heading">See and hear changes live.</h2>
     <p>Enable your camera and microphone. Watch eye openness, mouth movement, pitch and input level as you speak. Nothing is recorded or uploaded.</p>
@@ -173,9 +180,9 @@ export function Studio() {
       <p role="status">{faceStatus}{geometry ? ` · ${face?.processingMs.toFixed(0)} ms inference` : ''}</p>
       <p>For blink candidates: face the camera, sample open eyes, then sample gently closed eyes. Each step takes two seconds. Left and right refer to your own eyes.</p>
       <div className="device-actions">
-        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting'} onClick={() => calibrate('open')}>Sample open eyes · 2s</button>
-        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting'} onClick={() => calibrate('closed')}>Sample closed eyes · 2s</button>
-        <button disabled={!active} onClick={resetCalibration}>Reset calibration</button>
+        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting' || study.current.phase!=='idle'} onClick={() => calibrate('open')}>Sample open eyes · 2s</button>
+        <button disabled={!geometry || !active || calibrating || reference.current.phase==='collecting' || study.current.phase!=='idle'} onClick={() => calibrate('closed')}>Sample closed eyes · 2s</button>
+        <button disabled={!active || study.current.phase!=='idle'} onClick={resetCalibration}>Reset calibration</button>
       </div>
       <p role="status">{calibrationText}</p>
     </div>}
@@ -192,7 +199,8 @@ export function Studio() {
     </div>
     <ReferencePanel reference={reference.current} progress={reference.current.progress(performance.now())}
       current={{leftEAR:geometry?.leftEAR ?? null,rightEAR:geometry?.rightEAR ?? null,mouthGap:geometry?.mouthGap ?? null,pitchHz:measurement?.pitchHz ?? null,levelDb:measurement?.quality==='clipping' ? null : measurement?.levelDb ?? null}}
-      enabled={active && !busy && !calibrating && (audio || Boolean(geometry))} onStart={startReference} onClear={clearReference}/>
+      enabled={active && !busy && !calibrating && study.current.phase==='idle' && (audio || Boolean(geometry))} onStart={startReference} onClear={clearReference}/>
+    <StudyPanel study={study.current} active={active && !busy && !calibrating} devices={{camera,audio}} onChange={()=>refreshStudy(n=>n+1)} onBegin={clearReference}/>
     <p>Landmarks can be inaccurate with occlusion, glasses, poor lighting or head turns. A second detected face ends the test. Switching tabs clears live values and releases devices. Pitch can respond to background voices or music. These are experimental measurements, not a deception probability.</p>
   </section>;
 }

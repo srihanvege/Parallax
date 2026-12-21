@@ -186,3 +186,37 @@ test('canceling reference leaves live input running', async ({page}) => {
   await expect(page.getByRole('button',{name:'Collect 15-second reference'})).toBeEnabled();
   await page.getByRole('button',{name:'Stop and release devices'}).click();
 });
+
+test('guided live answer exports numeric cues only and clears on stop', async ({page}) => {
+  await page.goto('/');
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.live-metrics')).toContainText('180 Hz');
+  await page.getByRole('button',{name:'Begin guided test'}).click();
+  await expect(page.getByRole('button',{name:'Start answer'})).toBeVisible({timeout:8000});
+  await page.getByRole('button',{name:'Start answer'}).click();
+  await expect(page.locator('.live-workspace')).toBeHidden();
+  await page.waitForTimeout(1600);
+  await page.getByRole('button',{name:'Finish answer'}).click();
+  await expect(page.getByRole('heading',{name:'Review this answer'})).toBeVisible();
+  await expect(page.locator('.trial-review tbody')).toContainText('180.');
+  await page.getByLabel('Optional English transcript').fill('private words never exported');
+  await page.getByRole('button',{name:'Accept review and continue'}).click();
+  await expect(page.getByRole('button',{name:'Download numeric research JSON'})).toBeDisabled();
+  await page.getByRole('checkbox',{name:'Allow downloading numeric research data'}).check();
+  await page.evaluate(()=>{
+    const original=URL.createObjectURL;
+    URL.createObjectURL=(blob:Blob|MediaSource)=>{if(blob instanceof Blob) Object.assign(window,{exportBlob:blob}); return original(blob);};
+  });
+  await page.getByRole('button',{name:'Download numeric research JSON'}).click();
+  const data=await page.evaluate(async()=>JSON.parse(await (window as any).exportBlob.text()));
+  expect(data.source).toBe('live-unvalidated');
+  expect(data.features[0].features.word_count).toBe(4);
+  expect(data.features[0].features.pitchHz_median).toBeCloseTo(180,0);
+  expect(JSON.stringify(data)).not.toContain('private words');
+  expect(JSON.stringify(data.features)).not.toContain('instruction');
+  expect(data.session).toBeTruthy();
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  await expect(page.getByRole('button',{name:'Download numeric research JSON'})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Begin guided test'})).toBeDisabled();
+});
