@@ -68,3 +68,24 @@ def test_non_numeric_features_rejected(value):
 def test_malformed_exports_rejected(data):
     with pytest.raises(ValueError):
         parse_export(data)
+
+
+def test_duplicate_sessions_and_mixed_provenance_rejected(tmp_path):
+    import json
+    from research.data import load_exports
+    first = tmp_path / 'one.json'; second = tmp_path / 'two.json'
+    data = export(); first.write_text(json.dumps(data)); second.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Duplicate session'):
+        load_exports([str(first), str(second)])
+    data['session'] = 'session-2'; second.write_text(json.dumps(data))
+    rows, _ = load_exports([str(first), str(second)])
+    assert len(rows) == 2
+    data['source'] = 'synthetic'; second.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='mix synthetic'):
+        load_exports([str(first), str(second)])
+
+
+def test_extreme_numbers_rejected_before_preprocessing():
+    data = export(); data['features'][0]['features']['pitchHz_median'] = 1e308
+    with pytest.raises(ValueError):
+        parse_export(data)

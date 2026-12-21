@@ -21,7 +21,7 @@ class Row:
 
 
 def parse_export(data: dict) -> tuple[list[Row], bool]:
-    if not isinstance(data, dict) or data.get('schema') != 1 or data.get('source') not in {'synthetic', 'live-unvalidated'}:
+    if not isinstance(data, dict) or type(data.get('schema')) is not int or data.get('schema') != 1 or data.get('source') not in {'synthetic', 'live-unvalidated'}:
         raise ValueError('Unsupported export schema or provenance')
     session = data.get('session')
     if not isinstance(session, str) or not session or len(session) > 128:
@@ -59,7 +59,7 @@ def parse_export(data: dict) -> tuple[list[Row], bool]:
         if not isinstance(values, dict) or not set(values) <= set(FEATURES):
             raise ValueError('Unknown predictor; IDs, task labels and text are forbidden as features')
         for key, value in values.items():
-            if value is not None and (type(value) not in (int, float) or not math.isfinite(value)):
+            if value is not None and (type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 1_000_000_000):
                 raise ValueError(f'Nonfinite or nonnumeric feature: {key}')
             if key.endswith('_coverage') and value is not None and not 0 <= value <= 1:
                 raise ValueError('Coverage must be between zero and one')

@@ -162,6 +162,8 @@ def main():
     args = parser.parse_args()
     if bool(args.exports) == args.synthetic:
         parser.error('Choose export files OR --synthetic')
+    if args.shortcut and not args.synthetic:
+        parser.error('--shortcut is only valid with --synthetic')
     if not 0 <= args.permutations <= 100:
         parser.error('Permutation count must be 0–100')
     rows, synthetic = (synthetic_rows(args.shortcut), True) if args.synthetic else load_exports(args.exports)
