@@ -15,3 +15,6 @@ apps/web/public/__test__/
 tests/fixtures/face-test.png
 test-results/
 playwright-report/
+research-output/
+research-data/
+parallax-*-numeric.json

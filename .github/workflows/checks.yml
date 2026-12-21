@@ -27,6 +27,7 @@ jobs:
           cache-dependency-path: services/api/requirements.txt
       - run: python -m pip install -r services/api/requirements.txt
       - run: python -m pytest -q tests
+      - run: python -m research.evaluate --synthetic --permutations 2 --output research-output/ci.json
       - run: python -m services.api.export_schema
       - run: git diff --exit-code -- packages/contracts
   live-browser:
