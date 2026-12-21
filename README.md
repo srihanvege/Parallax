@@ -11,7 +11,7 @@ npm ci
 npm run dev -- --strictPort
 ```
 
-Open **http://127.0.0.1:5173**, select Camera and/or Microphone, and click **Start live test**. For blink candidates, sample open and closed eyes for two seconds each. All processing stays on this computer. No recordings or measurements are written to disk. An optional speaking reference keeps samples briefly in memory, then retains only summary values until Stop. Stop releases devices and clears values.
+Open **http://127.0.0.1:5173**, select Camera and/or Microphone, and click **Start live test**. For blink candidates, sample open and closed eyes for two seconds each. All processing stays on this computer. No recordings are made. Measurements stay in memory unless you explicitly download a numeric research export. An optional speaking reference keeps samples briefly in memory, then retains only summary values until Stop. Stop releases devices and clears values.
 
 The model and runtime load from the local app. A checksum-verified model is included, and the pinned runtime is prepared automatically before dev/build. First startup may take a few seconds.
 
@@ -21,6 +21,8 @@ The model and runtime load from the local app. A checksum-verified model is incl
 - Calibrated bilateral blink candidates with tracking-gap protection.
 - Live microphone level and experimental periodic pitch.
 - A 15-second personal speaking reference with per-channel medians, coverage and raw live differences.
+- Guided live memory-game trials with balanced assignments, answer review and opt-in numeric export.
+- Offline pilot evaluation with participant/scene separation, control models and synthetic demonstrations; see [research instructions](research/README.md).
 - Explicit missing values, model/device errors, multiple-face shutdown and safe stop/restart.
 - Responsive live-first UI; original synthetic replay remains in an expandable section and in standalone `demo.html`.
 - Separate local API foundation with consent-gated session state, volatile SQLite, erasure and typed observation schemas.
@@ -52,6 +54,6 @@ The API binds to `127.0.0.1:8000` and prints a per-launch token. Requests requir
 
 ## Roadmap
 
-Current priority is live testing rather than recording/upload workflows. Next: validate live cues with opt-in self-tests, improve quality gates, and design controlled in-memory experiments with separate known labels. A meaningful deception percentage requires training, independent evaluation and probability calibration; the base does not fabricate one.
+Current priority is live testing rather than recording/upload workflows. Next: validate live cues with opt-in self-tests, collect independent controlled pilot data, and improve quality gates. Guided in-memory experiments and an offline evaluation baseline are implemented. A meaningful deception percentage requires training, independent evaluation and probability calibration; the base does not fabricate one.
 
 The [development log](docs/DEVELOPMENT.md) tracks milestones and commits. The original [prompt book](PROMPTS.md) and [system design](docs/02_SYSTEM.md) remain references for later phases. Startup automation is not configured.

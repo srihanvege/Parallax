@@ -88,3 +88,12 @@ Confirmed the prior corrected CI run passed all jobs. Added a 15-second referenc
 The UI provides guided speaking instructions, progress, cancel and clear. Stopping/hiding the session, recalibrating eyes, and prolonged face loss clear the reference. Samples are discarded after aggregation; summaries exist only in memory. Six new unit cases cover medians, timing boundaries/order, missing-data thresholds, modality independence and erasure. Browser cases exercise the full 15-second flow with a 180 Hz signal changed to 220 Hz (+40 Hz) and cancellation while input stays live.
 
 Local source writes initially failed with ENOSPC. Cleared the already-authorized npm cache (nearly empty) and removed regenerable build output. Available disk space subsequently recovered enough to run checks. Found 1.6 GB of pip download cache; requested permission to clear it, but have not removed it. No private/user files were deleted.
+
+## 2026-12-21 — controlled live trials and offline pilot evaluation
+
+- Added fixed-slot answer summaries, coverage gates, periodic-audio onset and optional reviewed transcript counts.
+- Added five practice plus 24 balanced recall/invent × easy/hard trials, counterbalance groups, explicit review, skips, a halfway break and a 30-second answer limit.
+- Added explicit numeric export consent, separate feature/assignment arrays, session identifiers and stop-time erasure. No media or transcript text enters exports.
+- Added a standard-library logistic baseline with participant/scene-disjoint splits, training-only preprocessing, duration/quality/modality controls, participant bootstrap intervals and exploratory permutation checks.
+- Added synthetic positive-signal and acquisition-shortcut datasets. These validate software behavior, not human deception accuracy.
+- Research commands and remaining limitations are documented in research/README.md. No completion percentage or real-world accuracy is claimed.

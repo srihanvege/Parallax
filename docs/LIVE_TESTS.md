@@ -47,3 +47,11 @@ The browser tests serve a production build on port 5174. On macOS they use insta
 Verified locally: 44 frontend tests, 14 API tests, strict TypeScript, production build, the original offline demo checks and ten browser acceptance tests. The latter cover real face-model inference on the sample image, 180 Hz audio, open-eye calibration, tracking loss, restart, multiple-face stop, denied/pending permission, failed model load, track-ended/tab-hidden cleanup, no outbound requests during the live test, mobile layout, a 180-to-220 Hz reference comparison showing +40 Hz, and reference cancellation/erasure.
 
 This proves the software path operates on controlled inputs. Real webcam performance, closed-eye calibration across people, blink precision/recall, speech pitch accuracy and behavior-to-deception relationships remain unvalidated. Use the manual self-test above to report failures before collecting research data.
+
+## Guided memory-game test
+
+Start the chosen devices, then select **Begin guided test**. Remember the five-second scene, follow the hidden-scene instruction, and press **Start answer**. Finish within 30 seconds, review compliance and factual match, and accept or skip. Five practice answers precede 24 study answers; a break follows the first 12 study answers. The live measurement display is hidden while answering.
+
+Optional manual text produces word/filler/repetition counts, not automatic speech transcription. A periodic-audio onset is not verified speech onset. Download requires a separate checkbox; only numeric cues and separate assignments are included. Stop, device loss or hiding the tab clears the study. Export before stopping if you intend to retain results. Downloaded files are not erased by Stop.
+
+See [offline evaluation](../research/README.md). One person's repeated answers cannot establish cross-person accuracy.
