@@ -220,3 +220,29 @@ test('guided live answer exports numeric cues only and clears on stop', async ({
   await expect(page.getByRole('button',{name:'Download numeric research JSON'})).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Begin guided test'})).toBeDisabled();
 });
+
+test('personal prompts collect explicit labels without invented probabilities', async ({page}) => {
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'Begin personal questions'})).toBeDisabled();
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await page.getByRole('button',{name:'Begin personal questions'}).click();
+  await expect(page.getByRole('button',{name:'Begin guided test'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Collect 15-second reference'})).toBeDisabled();
+  await expect(page.locator('.personal-prompt')).toContainText('baked a cake');
+  await page.getByRole('button',{name:'Answer this question'}).click();
+  await expect(page.locator('.live-workspace')).toBeHidden();
+  await page.waitForTimeout(1600);
+  await page.getByRole('button',{name:'Finish personal answer'}).click();
+  await expect(page.locator('.personal-review table')).toContainText('180.');
+  await page.getByRole('button',{name:'Deliberately changed',exact:true}).click();
+  await expect(page.locator('.question-counts')).toContainText('Changed: 1');
+  const results=page.getByRole('table',{name:'Question results · self-reported'});
+  await expect(results).toContainText('Deliberately changed');
+  await expect(results).toContainText('Not calibrated');
+  await page.getByRole('button',{name:'Skip personal question'}).click();
+  await expect(page.locator('.question-counts')).toContainText('Skipped: 1');
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  await expect(results).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Begin personal questions'})).toBeDisabled();
+});

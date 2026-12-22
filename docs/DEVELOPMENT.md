@@ -97,3 +97,7 @@ Local source writes initially failed with ENOSPC. Cleared the already-authorized
 - Added a standard-library logistic baseline with participant/scene-disjoint splits, training-only preprocessing, duration/quality/modality controls, participant bootstrap intervals and exploratory permutation checks.
 - Added synthetic positive-signal and acquisition-shortcut datasets. These validate software behavior, not human deception accuracy.
 - Research commands and remaining limitations are documented in research/README.md. No completion percentage or real-world accuracy is claimed.
+
+### Personal-question practice
+
+Added 20 everyday “Have you ever…?” prompts with user-selected truthful or deliberately changed answers. Post-answer review distinguishes deliberate changes from uncertainty; counters and per-question rows are explicitly self-reported. No numerical deception probability is fabricated. Answers reuse bounded live summaries and the 30-second cap, and results clear with device shutdown. Memory-game collection and personal-question practice are mutually exclusive and keep their datasets separate.

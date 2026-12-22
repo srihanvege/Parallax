@@ -21,6 +21,7 @@ The model and runtime load from the local app. A checksum-verified model is incl
 - Calibrated bilateral blink candidates with tracking-gap protection.
 - Live microphone level and experimental periodic pitch.
 - A 15-second personal speaking reference with per-channel medians, coverage and raw live differences.
+- A 20-question “Have you ever…?” mode with post-answer self-labels, counters and per-question results. Probabilities remain unavailable; personal labels are not model predictions.
 - Guided live memory-game trials with balanced assignments, answer review and opt-in numeric export.
 - Offline pilot evaluation with participant/scene separation, control models and synthetic demonstrations; see [research instructions](research/README.md).
 - Explicit missing values, model/device errors, multiple-face shutdown and safe stop/restart.

@@ -55,3 +55,9 @@ Start the chosen devices, then select **Begin guided test**. Remember the five-s
 Optional manual text produces word/filler/repetition counts, not automatic speech transcription. A periodic-audio onset is not verified speech onset. Download requires a separate checkbox; only numeric cues and separate assignments are included. Stop, device loss or hiding the tab clears the study. Export before stopping if you intend to retain results. Downloaded files are not erased by Stop.
 
 See [offline evaluation](../research/README.md). One person's repeated answers cannot establish cross-person accuracy.
+
+## Personal questions
+
+Select **Begin personal questions** after starting your devices. Answer each “Have you ever…?” prompt aloud, choosing privately when to deliberately change your answer. Click **Finish personal answer**, then choose **Truthful**, **Deliberately changed**, or **Unsure**. These are your labels; the app does not know the facts of your life. Skipping records no measurements. Answers automatically end after 30 seconds.
+
+Counters and per-question results summarize those self-reports. The probability column says **Not calibrated** because there is no validated personal-answer prediction model. A facial or vocal change is not a truth verdict. No media or answer text is saved, and this mode does not export into the randomized memory-game dataset. Stop, Clear, device loss or hiding the tab erases this run. Only one question mode can run at a time.
