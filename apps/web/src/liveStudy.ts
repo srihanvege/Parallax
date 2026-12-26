@@ -6,8 +6,8 @@ export interface SceneItem {name:string;symbol:string;cell:number}
 export interface StudyTrial {id:string;family:string;practice:boolean;instruction:Instruction;difficulty:Difficulty;scene:SceneItem[];prompt:string;expected:string}
 export interface Review {compliance:'followed'|'not-followed'|'unsure';factualMatch:'matches'|'differs'|'unsure';transcript:string;firstWordMs:number|null}
 export interface StudyResult {id:string;skipped:boolean;durationMs:number;firstPeriodicMs:number|null;channels:TrialSummary;review:Review|null;language:TranscriptMetrics|null}
-function random(seed:number){let state=seed>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
-function shuffle<T>(values:T[],rng:()=>number){const copy=[...values];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
+export function random(seed:number){let state=seed>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
+export function shuffle<T>(values:T[],rng:()=>number){const copy=[...values];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 export function makeStudyPlan(seed:number,cohort:number):StudyTrial[] {
   if(!Number.isInteger(seed)||seed<0||seed>0xffffffff||!Number.isInteger(cohort)||cohort<0||cohort>3)throw new Error('Invalid study seed or counterbalance group');
   const rng=random(seed),objects=[['blue circle','●'],['red triangle','▲'],['yellow star','★'],['green square','■']];

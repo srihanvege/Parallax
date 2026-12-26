@@ -105,3 +105,11 @@ Added 20 everyday “Have you ever…?” prompts with user-selected truthful or
 ## 2026-12-26 · Blink counting fix from first real self-test
 
 User reported normal blinks were not counted on their webcam. Measured the pipeline on this Mac: a steady 20 face results/s (50 ms spacing), 13 ms median inference. Root cause: duration was measured first-closed→first-reopened, so a normal blink caught on one closed frame measured 50 ms and was rejected by the 80 ms minimum; the old test suite encoded this as "short flicker". The counter now uses duration bounds from frame timing (min first→last closed, max last open→reopened) and counts when they overlap 80–500 ms. Thresholds (0.3/0.6) are unchanged pending data. Added a "Last eye dip" readout (lowest less-closed-eye openness and outcome) to tell whether the 0.3 closure threshold also misses real blinks. Real-camera recheck by the user is still required.
+
+## 2026-12-26 · Truth game
+
+User-approved design: 5 truthful baseline answers, then 14 answers with 7 truths and 7 lies privately assigned by the app; all guesses are revealed only at the end. The question stays hidden until the answer clock starts, so pause length is not contaminated by reading ahead. Prompts are shuffled per game so no question is tied to an instruction.
+
+The guess is a difference score, not a trained model: mean capped |x − median| / (1.4826 × MAD) over available features, using at least four baseline answers and suppressing sub-resolution spread. The half that differs most is guessed as lies. Scoring code receives measurements only. The reveal reports the exact share of random guessers that would score at least as well. Unfollowed and skipped answers are excluded. This deliberately departs from the blueprint's rule against individual predictions in the app, at the user's request, and only inside a game whose answers are known.
+
+Pitch in the game needs ten periodic samples rather than 80% coverage, because ordinary speech is unvoiced much of the time. The study protocol is unchanged.

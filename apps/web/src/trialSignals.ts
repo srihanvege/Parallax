@@ -11,7 +11,8 @@ export class TrialSignals {
   private firstPeriodic:number|null=null;
   private periodicStart:number|null=null;
   private previousAudio:number|null=null;
-  constructor(readonly started:number,readonly channels:ReferenceChannel[]) {
+  /** Speech is unvoiced much of the time; `minVoiced` accepts pitch by voiced sample count instead of coverage. */
+  constructor(readonly started:number,readonly channels:ReferenceChannel[],readonly minVoiced:number|null=null) {
     if(!Number.isFinite(started)||started<0)throw new Error('Invalid trial start');
     for(const channel of channels)this.samples[channel]=new Map();
   }
@@ -42,7 +43,7 @@ export class TrialSignals {
     for(const channel of this.channels) {
       const values=[...this.samples[channel]!.values()].filter(s=>s.time<this.started+durationMs&&s.value!==null).map(s=>s.value!).sort((a,b)=>a-b);
       const coverage=values.length/total;
-      const usable=total>=10&&coverage>=.8;
+      const usable=total>=10&&(channel==='pitchHz'&&this.minVoiced!==null?values.length>=this.minVoiced:coverage>=.8);
       channels[channel]={median:usable?quantile(values,.5):null,iqr:usable?quantile(values,.75)-quantile(values,.25):null,coverage,valid:values.length,total};
     }
     this.samples={};

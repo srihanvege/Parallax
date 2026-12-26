@@ -246,3 +246,36 @@ test('personal prompts collect explicit labels without invented probabilities', 
   await expect(results).toHaveCount(0);
   await expect(page.getByRole('button',{name:'Begin personal questions'})).toBeDisabled();
 });
+
+test('truth game hides questions and guesses until due, then reveals the score', async ({page}) => {
+  test.setTimeout(120000);
+  await page.goto('/');
+  await expect(page.getByRole('button',{name:'Begin truth game'})).toBeDisabled();
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.live-metrics')).toContainText('180 Hz');
+  await page.getByRole('button',{name:'Begin truth game'}).click();
+  await expect(page.getByRole('button',{name:'Begin personal questions'})).toBeDisabled();
+  const game=page.locator('.truth-game');
+  let lies=0;
+  for (let i=0;i<19;i++) {
+    await expect(game.locator('.study-progress')).toHaveText(i<5 ? `Baseline ${i+1} of 5` : `Question ${i-4} of 14`);
+    await expect(game.locator('.personal-prompt')).toHaveCount(0);
+    await expect(game.getByRole('table')).toHaveCount(0);
+    if (await game.getByRole('heading',{name:'Lie',exact:true}).count()) {lies++; expect(i).toBeGreaterThanOrEqual(5);}
+    // Vary pitch so the baseline has a measurable spread.
+    await page.evaluate(hz=>{(window as any).testOscillator.frequency.value=hz;},150+(i%5)*12);
+    await game.getByRole('button',{name:'Show question and start'}).click();
+    await expect(game.locator('.personal-prompt')).toContainText('Have you ever');
+    await expect(page.locator('.live-workspace')).toBeHidden();
+    await page.waitForTimeout(1500);
+    await game.getByRole('button',{name:'Finish answer to question'}).click();
+    await game.getByRole('button',{name:'Yes, I did'}).click();
+  }
+  expect(lies).toBe(7);
+  await expect(game.locator('.question-score')).toContainText('of 14');
+  await expect(game.locator('.question-score')).toContainText('Random guessing averages 50%');
+  await expect(game.locator('tbody tr')).toHaveCount(14);
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  await expect(game.getByRole('table')).toHaveCount(0);
+});
