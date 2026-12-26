@@ -1,11 +1,13 @@
-import { TrialSignals,TRIAL_LIMIT_MS,selectedChannels,analyzeTranscript,type TrialSummary,type TranscriptMetrics } from './trialSignals';
-import type { ReferenceValues } from './liveReference';
+import { TrialSignals,TRIAL_LIMIT_MS,TRIAL_STEP_MS,selectedChannels,analyzeTranscript,type TrialData,type TranscriptMetrics } from './trialSignals';
+import type { Transcript } from './transcriber';
+import type { Devices,ReferenceValues } from './liveReference';
 export type Instruction='recall'|'invent';
 export type Difficulty='easy'|'hard';
 export interface SceneItem {name:string;symbol:string;cell:number}
 export interface StudyTrial {id:string;family:string;practice:boolean;instruction:Instruction;difficulty:Difficulty;scene:SceneItem[];prompt:string;expected:string}
 export interface Review {compliance:'followed'|'not-followed'|'unsure';factualMatch:'matches'|'differs'|'unsure';transcript:string;firstWordMs:number|null}
-export interface StudyResult {id:string;skipped:boolean;durationMs:number;firstPeriodicMs:number|null;channels:TrialSummary;review:Review|null;language:TranscriptMetrics|null}
+export type TranscriptSource='none'|'manual'|'automatic'|'automatic-edited';
+export interface StudyResult extends TrialData {id:string;skipped:boolean;transcriptSource:TranscriptSource;review:Review|null;language:TranscriptMetrics|null}
 export function random(seed:number){let state=seed>>>0;return ()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;};}
 export function shuffle<T>(values:T[],rng:()=>number){const copy=[...values];for(let i=copy.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}return copy;}
 export function makeStudyPlan(seed:number,cohort:number):StudyTrial[] {
@@ -33,9 +35,11 @@ export class LiveStudy {
   plan:StudyTrial[]=[];results:StudyResult[]=[];index=0;seed=0;cohort=0;participant='';
   sceneStarted=0;answerStarted=0;session='';pending:StudyResult|null=null;
   private signals:TrialSignals|null=null;
-  private devices={camera:false,audio:false};
+  private devices:Devices={camera:false,audio:false};
+  /** Local transcription for the answer under review; the reviewer may correct it. */
+  automatic:Transcript|null=null;
   get current(){return this.plan[this.index];}
-  start(seed:number,cohort:number,participant:string,devices:{camera:boolean;audio:boolean},now:number){
+  start(seed:number,cohort:number,participant:string,devices:Devices,now:number){
     if(!/^[a-zA-Z0-9_-]{3,40}$/.test(participant))throw new Error('Use a participant code of 3–40 letters, numbers, underscores or hyphens');
     if(!devices.camera&&!devices.audio)throw new Error('Start live devices first');
     if(!Number.isFinite(now)||now<0)throw new Error('Invalid clock');
@@ -50,22 +54,27 @@ export class LiveStudy {
     this.answerStarted=now;this.signals=new TrialSignals(now,selectedChannels(this.devices));this.phase='answer';
   }
   add(now:number,values:ReferenceValues){if(this.phase==='answer')this.signals?.add(now,values);}
+  addLevel(now:number,db:number){if(this.phase==='answer')this.signals?.addLevel(now,db);}
+  setTranscript(index:number,transcript:Transcript){if(this.phase==='review'&&index===this.index)this.automatic=transcript;}
   finish(now:number){
     if(this.phase!=='answer'||!this.signals)throw new Error('No answer in progress');
     const data=this.signals.finish(now);this.signals=null;
-    this.pending={id:this.current.id,skipped:false,...data,review:null,language:null};this.phase='review';
+    this.automatic=null;
+    this.pending={id:this.current.id,skipped:false,...data,transcriptSource:'none',review:null,language:null};this.phase='review';
   }
   accept(review:Review,now:number){
     if(this.phase!=='review'||!this.pending)throw new Error('No answer to review');
     if(!['followed','not-followed','unsure'].includes(review.compliance)||!['matches','differs','unsure'].includes(review.factualMatch))throw new Error('Review every answer');
     if(review.firstWordMs!==null&&(!Number.isFinite(review.firstWordMs)||review.firstWordMs<0||review.firstWordMs>this.pending.durationMs))throw new Error('First word must fall within the answer interval');
     const language=review.transcript.trim()?analyzeTranscript(review.transcript,this.pending.durationMs):null;
-    this.results.push({...this.pending,review:{...review},language});this.pending=null;this.advance(now);
+    const text=review.transcript.trim(),heard=this.automatic?.text??'';
+    const transcriptSource:TranscriptSource=!text?'none':!heard?'manual':text===heard?'automatic':'automatic-edited';
+    this.results.push({...this.pending,transcriptSource,review:{...review},language});this.pending=null;this.automatic=null;this.advance(now);
   }
   skip(now:number){
     if(!['scene','instruction','answer','review'].includes(this.phase))throw new Error('No trial to skip');
-    this.signals=null;this.pending=null;
-    this.results.push({id:this.current.id,skipped:true,durationMs:0,firstPeriodicMs:null,channels:{},review:null,language:null});this.advance(now);
+    this.signals=null;this.pending=null;this.automatic=null;
+    this.results.push({id:this.current.id,skipped:true,transcriptSource:'none',durationMs:0,firstPeriodicMs:null,channels:{},speech:null,levels:[],series:{},review:null,language:null});this.advance(now);
   }
   private advance(now:number){
     this.index++;
@@ -74,22 +83,24 @@ export class LiveStudy {
     this.phase='scene';this.sceneStarted=now;
   }
   resume(now:number){if(this.phase!=='break')throw new Error('No break in progress');this.phase='scene';this.sceneStarted=now;}
-  export(consented:boolean){
+  /** `includeSeries` adds 100 ms measurement sequences for temporal models. */
+  export(consented:boolean,includeSeries=false){
     if(!consented)throw new Error('Numeric research export requires your explicit consent');
     if(!this.results.length)throw new Error('Review at least one trial before exporting');
     const features=this.results.map(result=>{
       const trial=this.plan.find(t=>t.id===result.id)!;
-      const values:Record<string,number|null>={duration_ms:result.skipped?null:result.durationMs,first_periodic_ms:result.firstPeriodicMs,manual_latency_ms:result.review?.firstWordMs??null,word_count:result.language?.words??null,filler_count:result.language?.fillers.length??null,repetition_count:result.language?.repetitions??null,words_per_minute:result.language?.wordsPerMinute??null};
-      for(const channel of selectedChannels({camera:true,audio:true})){
+      const values:Record<string,number|null>={duration_ms:result.skipped?null:result.durationMs,first_periodic_ms:result.firstPeriodicMs,manual_latency_ms:result.review?.firstWordMs??null,word_count:result.language?.words??null,filler_count:result.language?.fillers.length??null,repetition_count:result.language?.repetitions??null,words_per_minute:result.language?.wordsPerMinute??null,
+        speech_onset_ms:result.speech?.startedEarly?null:result.speech?.onsetMs??null,speaking_ms:result.speech?.speakingMs??null,pause_count:result.speech?.pauseCount??null,pause_total_ms:result.speech?.pauseMs??null,longest_pause_ms:result.speech?.longestPauseMs??null};
+      for(const channel of selectedChannels({camera:true,audio:true,body:true})){
         const summary=result.channels[channel];values[`${channel}_median`]=summary?.median??null;values[`${channel}_iqr`]=summary?.iqr??null;values[`${channel}_coverage`]=summary?.coverage??null;
       }
-      return {trial_id:result.id,participant:this.participant,scene_family:trial.family,practice:trial.practice,skipped:result.skipped,features:values};
+      return {trial_id:result.id,participant:this.participant,scene_family:trial.family,practice:trial.practice,skipped:result.skipped,features:values,...(includeSeries&&!result.skipped?{series:{step_ms:TRIAL_STEP_MS,channels:Object.fromEntries(Object.entries(result.series).map(([key,row])=>[key,row!.map(v=>v===null?null:Number(v.toPrecision(5)))]))}}:{})};
     });
     const assignments=this.results.map(result=>{
       const trial=this.plan.find(t=>t.id===result.id)!;
-      return {trial_id:result.id,instruction:trial.instruction,difficulty:trial.difficulty,compliance:result.review?.compliance??'unsure',factual_match:result.review?.factualMatch??'unsure'};
+      return {trial_id:result.id,instruction:trial.instruction,difficulty:trial.difficulty,compliance:result.review?.compliance??'unsure',factual_match:result.review?.factualMatch??'unsure',transcript_source:result.transcriptSource};
     });
-    return {schema:1,source:'live-unvalidated',protocol:'memory-grid-v1',session:this.session,seed:this.seed,cohort:this.cohort,complete:this.phase==='complete',model:'mediapipe-face-landmarker-v1',features,assignments};
+    return {schema:1,source:'live-unvalidated',protocol:'memory-grid-v2',session:this.session,seed:this.seed,cohort:this.cohort,complete:this.phase==='complete',model:'mediapipe-face-landmarker-v1+pose-lite-v1+whisper-tiny.en-q8',features,assignments};
   }
-  clear(){this.phase='idle';this.plan=[];this.results=[];this.pending=null;this.signals=null;this.index=0;this.seed=0;this.cohort=0;this.participant='';this.session='';this.sceneStarted=0;this.answerStarted=0;this.devices={camera:false,audio:false};}
+  clear(){this.phase='idle';this.plan=[];this.results=[];this.pending=null;this.signals=null;this.automatic=null;this.index=0;this.seed=0;this.cohort=0;this.participant='';this.session='';this.sceneStarted=0;this.answerStarted=0;this.devices={camera:false,audio:false};}
 }

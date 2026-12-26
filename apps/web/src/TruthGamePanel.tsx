@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
+import type {Devices} from './liveReference';
 import {TruthGame,BASELINE_COUNT,TEST_COUNT,FEATURES} from './truthGame';
-interface Props {game:TruthGame;enabled:boolean;devices:{camera:boolean;audio:boolean};blinkCount:()=>number|null;onChange:()=>void;onBegin:()=>void}
+interface Props {game:TruthGame;enabled:boolean;devices:Devices;blinkCount:()=>number|null;onChange:()=>void;onBegin:()=>void}
 const told={truth:'Truth',lie:'Lie'};
 const percent=(v:number)=>`${Math.round(v*100)}%`;
 export function TruthGamePanel({game:g,enabled,devices,blinkCount,onChange,onBegin}:Props){
@@ -16,7 +17,7 @@ export function TruthGamePanel({game:g,enabled,devices,blinkCount,onChange,onBeg
     <p className="eyebrow">TRUTH GAME / EXPERIMENTAL</p><h3 id="truth-game-heading">Can your signals give you away?</h3>
     {g.phase==='idle'&&<>
       <p>Answer {BASELINE_COUNT} questions truthfully to set your baseline. Then, for {TEST_COUNT} more, the app privately tells you to answer truthfully or lie. At the end it guesses which answers were lies and shows how it did.</p>
-      <p>For blink rate, turn on the camera and calibrate your eyes first. Nothing is recorded.</p>
+      <p>For blink rate, turn on the camera and calibrate your eyes first. Nothing is recorded or uploaded.</p>
       <button className="primary" disabled={!enabled} onClick={()=>act(()=>{g.start(devices,crypto.getRandomValues(new Uint32Array(1))[0]);onBegin();})}>Begin truth game</button>
     </>}
     {g.phase!=='idle'&&g.phase!=='complete'&&<p className="study-progress">{baseline?`Baseline ${g.index+1} of ${BASELINE_COUNT}`:`Question ${g.index-BASELINE_COUNT+1} of ${TEST_COUNT}`}</p>}
@@ -34,6 +35,7 @@ export function TruthGamePanel({game:g,enabled,devices,blinkCount,onChange,onBeg
       <h4>Did you follow the instruction?</h4><p>You were told to {g.instruction==='truth'?'answer truthfully':'lie'}. Answers that didn’t follow it are left out of the score.</p>
       <div className="device-actions"><button className="primary" onClick={()=>act(()=>g.review(true))}>Yes, I did</button><button onClick={()=>act(()=>g.review(false))}>No, leave it out</button></div>
     </div>}
+    {g.phase==='complete'&&!reveal&&<p role="status">Finishing transcripts…</p>}
     {reveal&&<>
       {reveal.reason?<p role="status">No guesses made. {reveal.reason}</p>:<div className="question-score" role="status">
         <span>Correct guesses</span><strong>{reveal.correct} of {reveal.total}</strong>

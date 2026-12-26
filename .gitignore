@@ -13,6 +13,8 @@ recordings/
 apps/web/public/vendor/
 apps/web/public/__test__/
 tests/fixtures/face-test.png
+tests/fixtures/speech-test.wav
+apps/web/public/models/whisper-tiny.en/
 test-results/
 playwright-report/
 research-output/

@@ -4,16 +4,30 @@ export const FACE_MAP = {
   leftEye: [362, 385, 387, 263, 373, 380],
   mouth: [13, 14, 61, 291],
   irises: [468, 473],
+  brows: [105, 334],
 } as const;
 export interface Point { x: number; y: number }
 export interface FaceGeometry {
   leftEAR: number; rightEAR: number; mouthGap: number;
   leftIris: number | null; rightIris: number | null; rollDegrees: number;
+  /** Mean brow-to-eye distance / distance between outer eye corners. */
+  browRaise: number | null;
+  /** Mouth-corner height above lip centre / mouth width; negative means lower. */
+  mouthLift: number;
+  /** Degrees; positive yaw faces the subject's own left, positive pitch looks up. Null without a pose matrix. */
+  headYaw: number | null; headPitch: number | null;
 }
 export type FaceQuality = 'tracked' | 'no-face' | 'multiple-faces' | 'invalid-landmarks' | 'too-small' | 'turned';
 export interface FaceFrame { quality: FaceQuality; geometry: FaceGeometry | null; points: Point[] }
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
-export function measureFace(faces: Point[][], width: number, height: number): FaceFrame {
+/** MediaPipe facial matrices are column-major; the third column is the direction the face points. */
+export function headPose(matrix: readonly number[] | undefined): {headYaw: number; headPitch: number} | null {
+  if (!matrix || matrix.length !== 16) return null;
+  const x = matrix[8], y = matrix[9], z = matrix[10], length = Math.hypot(x, y, z);
+  if (!Number.isFinite(length) || length < 1e-6) return null;
+  return {headYaw:Math.atan2(x, z) * 180 / Math.PI, headPitch:Math.asin(Math.max(-1, Math.min(1, y / length))) * 180 / Math.PI};
+}
+export function measureFace(faces: Point[][], width: number, height: number, matrix?: readonly number[]): FaceFrame {
   const unavailable = (quality: FaceQuality): FaceFrame => ({quality, geometry:null, points:[]});
   if (!faces.length) return unavailable('no-face');
   if (faces.length !== 1) return unavailable('multiple-faces');
@@ -27,6 +41,8 @@ export function measureFace(faces: Point[][], width: number, height: number): Fa
   if (Math.min(leftWidth, rightWidth, mouthWidth) < 8) return unavailable('too-small');
   const rollDegrees = Math.atan2(points[263].y - points[33].y, points[263].x - points[33].x) * 180 / Math.PI;
   if (Math.max(leftWidth, rightWidth) / Math.min(leftWidth, rightWidth) > 1.8 || Math.abs(rollDegrees) > 35) return unavailable('turned');
+  const pose = headPose(matrix);
+  if (pose && (Math.abs(pose.headYaw) > 40 || Math.abs(pose.headPitch) > 35)) return unavailable('turned');
   const ear = (indices: readonly number[]) => {
     const [a,b,c,d,e,f] = indices.map(i => points[i]);
     return (distance(b,f) + distance(c,e)) / (2 * distance(a,d));
@@ -39,7 +55,17 @@ export function measureFace(faces: Point[][], width: number, height: number): Fa
     const value = ((p.x - start.x) * dx + (p.y - start.y) * dy) / (dx * dx + dy * dy) - .5;
     return Math.abs(value) <= .5 ? value : null;
   };
-  return {quality:'tracked', points:normalized, geometry:{leftEAR, rightEAR,
+  // Heights are measured along the face's own up axis so head roll does not change them.
+  const roll = rollDegrees * Math.PI / 180;
+  const above = (p: Point, origin: Point) => (p.x - origin.x) * Math.sin(roll) - (p.y - origin.y) * Math.cos(roll);
+  const middle = (a: Point, b: Point): Point => ({x:(a.x + b.x) / 2, y:(a.y + b.y) / 2});
+  const eyeSpan = distance(points[33], points[263]);
+  const brows = FACE_MAP.brows.map(i => points[i]);
+  const browRaise = brows.every(p => p && Number.isFinite(p.x + p.y))
+    ? (above(brows[0], middle(points[33], points[133])) + above(brows[1], middle(points[362], points[263]))) / (2 * eyeSpan) : null;
+  const mouthLift = above(middle(points[61], points[291]), middle(points[13], points[14])) / mouthWidth;
+  return {quality:'tracked', points:normalized, geometry:{leftEAR, rightEAR, browRaise, mouthLift,
+    headYaw:pose?.headYaw ?? null, headPitch:pose?.headPitch ?? null,
     mouthGap:distance(points[13], points[14]) / mouthWidth,
     leftIris:iris(473,362,263,leftEAR), rightIris:iris(468,33,133,rightEAR), rollDegrees}};
 }
@@ -56,6 +82,8 @@ export interface Dip {result: DipResult; lowest: number; minMs: number | null; m
  */
 export class BlinkCounter {
   count = 0;
+  /** When each counted closure was first seen, for checking against cues. */
+  times: number[] = [];
   lastDip: Dip | null = null;
   private previous: number | null = null;
   private lastOpen: number | null = null;
@@ -86,13 +114,22 @@ export class BlinkCounter {
     }
     const minMs = dip.lastClosed - dip.firstClosed, maxMs = reopened - dip.openBefore;
     const result: DipResult = maxMs < BLINK_RULE.minMs ? 'too-short' : minMs >= BLINK_RULE.maxMs ? 'too-long' : 'counted';
-    if (result === 'counted') this.count++;
+    if (result === 'counted') {this.count++; this.times.push(dip.firstClosed); if (this.times.length > 200) this.times.shift();}
     this.lastDip = {result, lowest:dip.lowest, minMs, maxMs};
   }
   resetRun() {
     if (this.dip) this.lastDip = {result:'interrupted', lowest:this.dip.lowest, minMs:null, maxMs:null};
     this.dip = null; this.previous = null; this.lastOpen = null;
   }
+}
+/** Matches detections to cues one-to-one within the tolerance after each cue. */
+export function matchBlinks(cues: readonly number[], detected: readonly number[], toleranceMs = 1200) {
+  const free = [...detected].sort((a, b) => a - b); let hits = 0;
+  for (const cue of [...cues].sort((a, b) => a - b)) {
+    const i = free.findIndex(t => t >= cue && t <= cue + toleranceMs);
+    if (i >= 0) {hits++; free.splice(i, 1);}
+  }
+  return {cues:cues.length, hits, missed:cues.length - hits, extra:free.length};
 }
 export type CalibrationMode = 'open' | 'closed';
 type EyePair = [number, number];

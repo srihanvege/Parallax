@@ -13,9 +13,11 @@
     "predev": "npm run prepare:vision",
     "prebuild": "npm run prepare:vision",
     "test:browser": "playwright test",
-    "prepare:browser-fixture": "node scripts/prepare-browser-fixture.mjs"
+    "prepare:browser-fixture": "node scripts/prepare-browser-fixture.mjs",
+    "setup:speech": "node scripts/setup-speech.mjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "4.3.2",
     "@mediapipe/tasks-vision": "1.4.0",
     "react": "19.2.0",
     "react-dom": "19.2.0"
@@ -25,7 +27,7 @@
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
     "typescript": "5.9.3",
-    "vite": "7.2.2",
-    "vitest": "4.0.8"
+    "vite": "7.3.8",
+    "vitest": "4.1.12"
   }
 }

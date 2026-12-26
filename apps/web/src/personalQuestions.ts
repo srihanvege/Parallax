@@ -1,5 +1,5 @@
 import {TrialSignals,selectedChannels,TRIAL_LIMIT_MS,type TrialSummary} from './trialSignals';
-import type {ReferenceValues} from './liveReference';
+import type {Devices,ReferenceValues} from './liveReference';
 export const PERSONAL_PROMPTS = [
   'Have you ever baked a cake from scratch?', 'Have you ever watched the sunrise outdoors?',
   'Have you ever learned to play a musical instrument?', 'Have you ever gone camping?',
@@ -17,11 +17,11 @@ export interface QuestionResult {question:number;label:AnswerLabel|'skipped';dur
 export class PersonalQuestions {
   phase:'idle'|'ready'|'answer'|'review'|'complete'='idle';
   index=0;started=0;results:QuestionResult[]=[];pending:QuestionResult|null=null;
-  private devices={camera:false,audio:false};
+  private devices:Devices={camera:false,audio:false};
   private signals:TrialSignals|null=null;
   get prompt(){return PERSONAL_PROMPTS[this.index];}
   get counts(){return {truthful:this.results.filter(r=>r.label==='truthful').length,changed:this.results.filter(r=>r.label==='changed').length,unsure:this.results.filter(r=>r.label==='unsure').length,skipped:this.results.filter(r=>r.label==='skipped').length};}
-  start(devices:{camera:boolean;audio:boolean}){
+  start(devices:Devices){
     if(!devices.camera&&!devices.audio)throw new Error('Start live devices first');
     this.clear();this.devices={...devices};this.phase='ready';
   }
@@ -30,6 +30,7 @@ export class PersonalQuestions {
     this.signals=new TrialSignals(now,selectedChannels(this.devices));this.started=now;this.phase='answer';
   }
   add(now:number,values:ReferenceValues){if(this.phase==='answer')this.signals?.add(now,values);}
+  addLevel(now:number,db:number){if(this.phase==='answer')this.signals?.addLevel(now,db);}
   tick(now:number){if(this.phase==='answer'&&now-this.started>=TRIAL_LIMIT_MS)this.finish(this.started+TRIAL_LIMIT_MS);}
   finish(now:number){
     if(this.phase!=='answer'||!this.signals)throw new Error('No answer in progress');

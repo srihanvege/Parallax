@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-const fixture=path.resolve('tests/fixtures/face-test.png');
+const fixture=path.resolve('tests/fixtures/face-test.png'), speech=path.resolve('tests/fixtures/speech-test.wav');
+const speechModel=path.resolve('apps/web/public/models/whisper-tiny.en/onnx/encoder_model_quantized.onnx');
 
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() => {
@@ -35,11 +36,17 @@ test.beforeEach(async ({page}) => {
         const audio=new AudioContext(), oscillator=audio.createOscillator(), gain=audio.createGain(), output=audio.createMediaStreamDestination();
         oscillator.frequency.value=180; gain.gain.value=.2; oscillator.connect(gain); gain.connect(output); oscillator.start();
         await audio.resume(); output.stream.getTracks().forEach(track=>stream.addTrack(track));
-        Object.assign(window,{testAudio:audio,testOscillator:oscillator});
+        Object.assign(window,{testAudio:audio,testOscillator:oscillator,
+          muteTone() {gain.gain.value=0;},
+          async playSpeech() {
+            const clip=await audio.decodeAudioData(await (await fetch('/test-speech.wav')).arrayBuffer());
+            const player=audio.createBufferSource(); player.buffer=clip; player.connect(output); player.start(); return clip.duration;
+          }});
       }
       streams.push(stream); return stream;
     }});
   });
+  if (existsSync(speech)) await page.route('**/test-speech.wav', route=>route.fulfill({path:speech,contentType:'audio/wav'}));
   if (existsSync(fixture)) await page.route('**/test-face.png', route=>route.fulfill({path:fixture,contentType:'image/png'}));
 });
 
@@ -200,7 +207,7 @@ test('guided live answer exports numeric cues only and clears on stop', async ({
   await page.getByRole('button',{name:'Finish answer'}).click();
   await expect(page.getByRole('heading',{name:'Review this answer'})).toBeVisible();
   await expect(page.locator('.trial-review tbody')).toContainText('180.');
-  await page.getByLabel('Optional English transcript').fill('private words never exported');
+  await page.getByLabel(/English transcript/).fill('private words never exported');
   await page.getByRole('button',{name:'Accept review and continue'}).click();
   await expect(page.getByRole('button',{name:'Download numeric research JSON'})).toBeDisabled();
   await page.getByRole('checkbox',{name:'Allow downloading numeric research data'}).check();
@@ -278,4 +285,69 @@ test('truth game hides questions and guesses until due, then reveals the score',
   await expect(game.locator('tbody tr')).toHaveCount(14);
   await page.getByRole('button',{name:'Stop and release devices'}).click();
   await expect(game.getByRole('table')).toHaveCount(0);
+});
+
+test('body tracking follows shoulders locally and is off by default', async ({page}) => {
+  test.skip(!existsSync(fixture),'Run npm run prepare:browser-fixture first');
+  const requested: string[]=[]; page.on('request',r=>requested.push(r.url()));
+  await page.goto('/'); await page.evaluate(()=> (window as any).testHarness.showFace());
+  const body=page.getByRole('checkbox',{name:'Track shoulders and hands'});
+  await expect(body).toBeDisabled();
+  await page.getByRole('checkbox',{name:'Camera',exact:true}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.face-calibration')).toContainText('One face tracked',{timeout:45000});
+  await page.getByText('More measurements').click();
+  await expect(page.locator('.more-metrics')).toContainText(/Head turn \/ tilt-?\d+° \/ -?\d+°/);
+  await expect(page.locator('.torso-panel')).toHaveCount(0);
+  expect(requested.some(url=>url.includes('pose_landmarker'))).toBe(false);
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  await body.check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.face-calibration')).toContainText('Shoulders tracked',{timeout:45000});
+  const movement=page.locator('.more-metrics section').filter({hasText:'Body movement'}).locator('strong');
+  await expect(movement).toHaveText(/^0\.\d\d \//);
+  await page.getByRole('button',{name:'Start quiet torso check'}).click();
+  await expect(page.locator('.torso-panel')).toContainText('Tracking');
+  await expect(page.getByRole('button',{name:'Begin truth game'})).toBeDisabled();
+  await page.screenshot({path:'test-results/live-body.png',fullPage:true});
+  await page.getByRole('button',{name:'Cancel torso check'}).click();
+  await expect(page.getByRole('button',{name:'Begin truth game'})).toBeEnabled();
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  expect(requested.every(url=>/^(blob:|data:|http:\/\/127\.0\.0\.1:5174)/.test(url))).toBe(true);
+});
+
+test('answers are transcribed on this computer and only counts are exported', async ({page}) => {
+  test.skip(!existsSync(speech)||!existsSync(speechModel),'Run npm run setup:speech and npm run prepare:browser-fixture first');
+  test.setTimeout(120000);
+  const requested: string[]=[]; page.on('request',r=>requested.push(r.url()));
+  await page.goto('/');
+  await page.getByRole('checkbox',{name:'Microphone',exact:true}).check();
+  await page.getByRole('checkbox',{name:'Transcribe answers (English)'}).check();
+  await page.getByRole('button',{name:'Start live test'}).click();
+  await expect(page.locator('.studio')).toContainText('Transcription ready',{timeout:60000});
+  await page.evaluate(()=> (window as any).muteTone());
+  await page.getByRole('button',{name:'Begin guided test'}).click();
+  await page.getByRole('button',{name:'Start answer'}).click({timeout:8000});
+  await page.waitForTimeout(1000);
+  const seconds=await page.evaluate(()=> (window as any).playSpeech()) as number;
+  await page.waitForTimeout(seconds*1000+500);
+  await page.getByRole('button',{name:'Finish answer',exact:true}).click();
+  const text=page.getByLabel(/English transcript/);
+  await expect(text).toHaveValue(/ask not what your country can do for you/i,{timeout:45000});
+  await expect(page.locator('.speech-trace')).toContainText(/Sound starts at 1\.\d\d s/);
+  await expect(page.locator('.speech-trace')).toContainText(/[1-9]\d* pauses/);
+  await page.screenshot({path:'test-results/live-transcript.png',fullPage:true});
+  await page.locator('.word-chips button').first().click();
+  await expect(page.getByLabel(/Reviewed first word/)).toHaveValue(/^[012]\./);
+  await page.getByRole('button',{name:'Accept review and continue'}).click();
+  await page.getByRole('checkbox',{name:'Allow downloading numeric research data'}).check();
+  await page.evaluate(()=>{const original=URL.createObjectURL; URL.createObjectURL=(blob:Blob|MediaSource)=>{if(blob instanceof Blob) Object.assign(window,{exportBlob:blob}); return original(blob);};});
+  await page.getByRole('button',{name:'Download numeric research JSON'}).click();
+  const data=await page.evaluate(async()=>JSON.parse(await (window as any).exportBlob.text()));
+  expect(data.features[0].features.word_count).toBeGreaterThan(15);
+  expect(data.features[0].features.speech_onset_ms).toBeGreaterThan(900);
+  expect(data.assignments[0].transcript_source).toBe('automatic');
+  expect(JSON.stringify(data)).not.toMatch(/country/i);
+  await page.getByRole('button',{name:'Stop and release devices'}).click();
+  expect(requested.filter(url=>!/^(blob:|data:|http:\/\/127\.0\.0\.1:5174)/.test(url))).toEqual([]);
 });

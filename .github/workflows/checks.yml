@@ -32,7 +32,7 @@ jobs:
       - run: git diff --exit-code -- packages/contracts
   live-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,6 +41,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - uses: actions/cache@v4
+        with:
+          path: apps/web/public/models/whisper-tiny.en
+          key: whisper-${{ hashFiles('scripts/setup-speech.mjs') }}
+      - run: npm run setup:speech
       - run: npm run prepare:browser-fixture
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4

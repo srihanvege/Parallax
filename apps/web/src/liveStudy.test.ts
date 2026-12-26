@@ -28,6 +28,17 @@ it('keeps labels and review text out of measured features and requires export co
   expect(data.assignments[0].instruction).toBe('recall');expect(JSON.stringify(data)).not.toContain('Um I');
   s.clear();expect(s.results).toEqual([]);expect(()=>s.export(true)).toThrow();
 });
+it('records where a transcript came from and exports series only when asked',()=>{
+  const s=new LiveStudy();s.start(42,0,'pilot-1',{audio:true,camera:false},0);let now=5000;
+  const run=(heard:string|null,typed:string)=>{s.tick(now);s.startAnswer(now);for(let t=0;t<2000;t+=100)s.add(now+t,{pitchHz:180.123456,levelDb:-20});s.finish(now+2000);
+    if(heard!==null){s.setTranscript(s.index+1,{text:'wrong answer',words:[]});expect(s.automatic).toBeNull();s.setTranscript(s.index,{text:heard,words:[]});}
+    s.accept({compliance:'followed',factualMatch:'matches',transcript:typed,firstWordMs:null},now+2000);now+=7000;};
+  run('The cup.','The cup.');run('The cup.','The red cup.');run(null,'Typed.');run('Heard.','');
+  const data=s.export(true);expect(data.assignments.map(a=>a.transcript_source)).toEqual(['automatic','automatic-edited','manual','none']);
+  expect(JSON.stringify(data)).not.toMatch(/series|cup|Typed|Heard/);
+  const row=s.export(true,true).features[0] as {series?:{step_ms:number;channels:Record<string,number[]>}};
+  expect(row.series?.step_ms).toBe(100);expect(row.series?.channels.pitchHz).toHaveLength(20);expect(row.series?.channels.pitchHz[0]).toBe(180.12);
+});
 it('supports skips, a halfway break and completion without manufacturing measurements',()=>{
   const s=new LiveStudy();s.start(42,0,'pilot-1',{audio:true,camera:false},0);
   for(let i=0;i<17;i++)s.skip(i);expect(s.phase).toBe('break');s.resume(20);

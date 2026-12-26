@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {TruthGame,BASELINE_COUNT,TEST_COUNT,scoreAnswers,chanceOfAtLeast,type Features} from './truthGame';
 const devices={camera:false,audio:true};
-const blank:Features={onsetMs:null,durationMs:null,blinksPerMin:null,eyeOpenness:null,mouthMovement:null,pitchHz:null,levelDb:null};
+const blank:Features={pauseShare:null,speechRate:null,browRaise:null,wristSpeed:null,onsetMs:null,durationMs:null,blinksPerMin:null,eyeOpenness:null,mouthMovement:null,pitchHz:null,levelDb:null};
 const baseline=[800,1100,950,900,1250].map(onsetMs=>({...blank,onsetMs}));
 /** Plays a full game; `lieHz` lets lies carry an artificial pitch signal. */
 function play(seed:number,truthHz:number,lieHz:number){
@@ -89,6 +89,16 @@ describe('truth game run',()=>{
     expect(g.phase).toBe('complete');expect(g.reveal()!.reason).toContain('baseline');expect(g.reveal()!.total).toBe(0);
     const h=play(2,150,260);h.results.slice(5,7).forEach(r=>{r.followed=false;});
     const r=h.reveal()!;expect(r.total).toBe(12);expect(r.rounds.filter(x=>x.guess===null)).toHaveLength(2);
+  });
+  it('uses speech timing and waits for transcripts before revealing',()=>{
+    const g=new TruthGame();g.start(devices,1);g.answer(0,null);
+    for(let i=0;i<200;i++)g.addLevel(i*30+.5,i>=30&&i<80||i>=100&&i<150?-25:-60);
+    g.transcribing.add(0);g.finish(6000,null);
+    expect(g.pending!.features).toMatchObject({onsetMs:900,pauseShare:600/3600,speechRate:null});
+    g.review(true);g.setTranscript(0,{text:'Yes I have baked one',words:[]});
+    expect(g.results[0].features!.speechRate).toBeCloseTo(100);
+    g.setTranscript(0,{text:'late duplicate that must be ignored here',words:[]});expect(g.results[0].features!.speechRate).toBeCloseTo(100);
+    const h=play(2,150,260);h.transcribing.add(18);expect(h.reveal()).toBeNull();h.setTranscript(18,null);expect(h.reveal()).not.toBeNull();
   });
   it('caps answers at the limit and clears everything',()=>{
     const g=new TruthGame();g.start(devices,1);g.answer(0,null);g.tick(40000,null);

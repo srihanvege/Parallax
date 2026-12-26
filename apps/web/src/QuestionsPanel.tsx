@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {PersonalQuestions,PERSONAL_PROMPTS,type AnswerLabel} from './personalQuestions';
-import {REFERENCE_CHANNELS} from './liveReference';
-interface Props {questions:PersonalQuestions;enabled:boolean;devices:{camera:boolean;audio:boolean};onChange:()=>void;onBegin:()=>void}
+import {REFERENCE_CHANNELS,type Devices} from './liveReference';
+interface Props {questions:PersonalQuestions;enabled:boolean;devices:Devices;onChange:()=>void;onBegin:()=>void}
 const labels={truthful:'Truthful',changed:'Deliberately changed',unsure:'Unsure',skipped:'Skipped'};
 export function QuestionsPanel({questions:q,enabled,devices,onChange,onBegin}:Props){
   const [error,setError]=useState('');
