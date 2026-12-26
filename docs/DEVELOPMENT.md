@@ -101,3 +101,7 @@ Local source writes initially failed with ENOSPC. Cleared the already-authorized
 ### Personal-question practice
 
 Added 20 everyday “Have you ever…?” prompts with user-selected truthful or deliberately changed answers. Post-answer review distinguishes deliberate changes from uncertainty; counters and per-question rows are explicitly self-reported. No numerical deception probability is fabricated. Answers reuse bounded live summaries and the 30-second cap, and results clear with device shutdown. Memory-game collection and personal-question practice are mutually exclusive and keep their datasets separate.
+
+## 2026-12-26 · Blink counting fix from first real self-test
+
+User reported normal blinks were not counted on their webcam. Measured the pipeline on this Mac: a steady 20 face results/s (50 ms spacing), 13 ms median inference. Root cause: duration was measured first-closed→first-reopened, so a normal blink caught on one closed frame measured 50 ms and was rejected by the 80 ms minimum; the old test suite encoded this as "short flicker". The counter now uses duration bounds from frame timing (min first→last closed, max last open→reopened) and counts when they overlap 80–500 ms. Thresholds (0.3/0.6) are unchanged pending data. Added a "Last eye dip" readout (lowest less-closed-eye openness and outcome) to tell whether the 0.3 closure threshold also misses real blinks. Real-camera recheck by the user is still required.

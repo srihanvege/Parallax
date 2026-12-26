@@ -21,7 +21,7 @@ Samples are bounded and discarded when collection finishes; only aggregate value
 ## What the measurements mean
 
 - Eye aspect ratio is the sum of two vertical lid distances divided by twice eye width, using pixel coordinates corrected for frame aspect ratio.
-- Eye calibration maps per-eye closed/open reference ratios to 0–1 internally. A bilateral closure below 0.3, then reopening above 0.6 after 80–500 ms, is a blink candidate. Missing samples, frame gaps over 150 ms, and long closures invalidate a candidate. Fast blinks may be missed at low frame rates.
+- Eye calibration maps per-eye closed/open reference ratios to 0–1 internally. A bilateral closure below 0.3 (both eyes), then reopening above 0.6, is a blink candidate when its possible duration overlaps 80–500 ms. Frames arrive about every 50 ms, so duration is bounded: at least first→last closed frame, at most last open→first reopened frame. A normal blink caught on a single closed frame therefore counts. Missing samples, frame gaps over 150 ms, and closures of 500 ms or more invalidate a candidate. Below the count, “Last eye dip” shows the lowest openness reached (the less-closed eye) and why the dip was or was not counted — use it to report misses.
 - Iris offsets are relative projections along the eye axis. They are not calibrated gaze locations or evidence of attention/intent; closed-eye estimates are suppressed.
 - Mouth opening is inner lip separation divided by mouth width.
 - Pitch uses periodicity in a short local audio window, with an experimental 65–400 Hz range. It is not a speech detector. Input level is dBFS, not acoustic loudness. Microphone processing and background sounds affect both.

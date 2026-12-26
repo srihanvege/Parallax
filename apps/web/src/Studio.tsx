@@ -8,14 +8,18 @@ import { LiveStudy } from './liveStudy';
 import { StudyPanel } from './StudyPanel';
 import { PersonalQuestions } from './personalQuestions';
 import { QuestionsPanel } from './QuestionsPanel';
-import { BlinkCounter, EyeCalibration, FACE_MAP, type CalibrationMode, type FaceFrame } from './faceGeometry';
+import { BlinkCounter, EyeCalibration, FACE_MAP, type CalibrationMode, type Dip, type FaceFrame } from './faceGeometry';
 
 const qualityText: Record<FaceFrame['quality'], string> = {
   tracked:'One face tracked · experimental geometry', 'no-face':'No usable face · face the camera in good light',
   'multiple-faces':'Multiple faces · measurements paused', 'too-small':'Move closer to the camera',
   turned:'Face the camera more directly', 'invalid-landmarks':'Landmarks unavailable · adjust lighting and position',
 };
-interface FaceView extends LiveFaceResult { normalized: [number,number] | null; blinks: number }
+interface FaceView extends LiveFaceResult { normalized: [number,number] | null; blinks: number; lastDip: Dip | null }
+const dipText: Record<Dip['result'], string> = {
+  counted:'counted', 'not-closed-enough':'not closed enough', 'too-short':'too short', 'too-long':'too long', interrupted:'tracking interrupted',
+};
+const describeDip = (dip: Dip | null) => dip ? `Last eye dip: ${dipText[dip.result]} · lowest openness ${dip.lowest.toFixed(2)} (needs ≤ 0.30)` : 'No eye dip seen yet';
 const initialCalibration = 'Calibrate open and closed eyes to count blink candidates.';
 
 export function Studio() {
@@ -55,7 +59,7 @@ export function Studio() {
     clearReference();
     calibration.current = new EyeCalibration(); blinks.current = new BlinkCounter(); missingSince.current = null;
     setCalibrationText(initialCalibration); setCalibrating(false); setCalibrated(false);
-    setFace(old => old ? {...old,normalized:null,blinks:0} : null);
+    setFace(old => old ? {...old,normalized:null,blinks:0,lastDip:null} : null);
   };
   const release = () => {
     clearInterval(referenceTimer.current); referenceTimer.current=undefined; reference.current.clear();
@@ -143,7 +147,7 @@ export function Studio() {
           calibration.current.update(result.time,geometry);
           const normalized=calibration.current.normalize(geometry);
           blinks.current.update(result.time,normalized?.[0] ?? null,normalized?.[1] ?? null);
-          setFace({...result,normalized,blinks:blinks.current.count});
+          setFace({...result,normalized,blinks:blinks.current.count,lastDip:blinks.current.lastDip});
           setFaceStatus(qualityText[result.frame.quality]);
           setCalibrationText(calibration.current.message);
           setCalibrating(calibration.current.pending!==null);
@@ -160,7 +164,7 @@ export function Studio() {
     clearReference();
     calibration.current.begin(mode); blinks.current=new BlinkCounter();
     setCalibrating(true); setCalibrationText(calibration.current.message);
-    setFace(old => old ? {...old,normalized:null,blinks:0} : null);
+    setFace(old => old ? {...old,normalized:null,blinks:0,lastDip:null} : null);
   };
   const geometry=face?.frame.geometry;
   const number=(value: number | null | undefined, digits=2) => value==null ? '—' : value.toFixed(digits);
@@ -195,7 +199,7 @@ export function Studio() {
       <section><span>Left eye openness</span><strong>{number(geometry?.leftEAR)}</strong><small>Eye aspect ratio · anatomical left</small></section>
       <section><span>Right eye openness</span><strong>{number(geometry?.rightEAR)}</strong><small>Eye aspect ratio · anatomical right</small></section>
       <section><span>Mouth opening</span><strong>{number(geometry?.mouthGap)}</strong><small>Lip separation / mouth width</small></section>
-      <section><span>Blink candidates</span><strong>{calibrated && !calibrating && geometry ? face?.blinks ?? 0 : '—'}</strong><small>{calibrated ? 'Since calibration · gaps interrupt candidates' : 'Requires both eye calibration steps'}</small></section>
+      <section><span>Blink candidates</span><strong>{calibrated && !calibrating && geometry ? face?.blinks ?? 0 : '—'}</strong><small>{calibrated ? 'Since calibration · gaps interrupt candidates' : 'Requires both eye calibration steps'}</small>{calibrated && !calibrating && <small className="blink-diagnostic" role="status">{describeDip(face?.lastDip ?? null)}</small>}</section>
       <section><span>Relative iris offset · L / R</span><strong>{number(geometry?.leftIris)} / {number(geometry?.rightIris)}</strong><small>Eye widths · not calibrated gaze direction</small></section>
       <section><span>Periodic pitch estimate</span><strong>{measurement?.pitchHz != null ? `${Math.round(measurement.pitchHz)} Hz` : '—'}</strong><small>{measurement ? {quiet:'Too quiet for pitch',clipping:'Clipping · lower microphone gain',periodic:'Experimental · 65–400 Hz range',aperiodic:'No stable periodic signal'}[measurement.quality] : 'Enable microphone to begin'}</small></section>
       <section><span>Input level</span><strong>{measurement?.levelDb != null ? `${measurement.levelDb.toFixed(1)} dBFS` : '—'}</strong><small>Relative digital level · not sound pressure</small></section>

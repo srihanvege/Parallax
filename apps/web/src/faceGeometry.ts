@@ -44,26 +44,55 @@ export function measureFace(faces: Point[][], width: number, height: number): Fa
     leftIris:iris(473,362,263,leftEAR), rightIris:iris(468,33,133,rightEAR), rollDegrees}};
 }
 
-/** Bilateral candidates only; gaps, long closures and unobserved onsets are excluded. */
+export const BLINK_RULE = {closeBelow:.3, openAbove:.6, minMs:80, maxMs:500, maxFrameGapMs:150} as const;
+export type DipResult = 'counted' | 'not-closed-enough' | 'too-short' | 'too-long' | 'interrupted';
+/** Lowest bilateral openness (the less-closed eye) and the closure duration bounds the frame timing allows. */
+export interface Dip {result: DipResult; lowest: number; minMs: number | null; maxMs: number | null}
+/**
+ * Bilateral candidates only; gaps, long closures and unobserved onsets are excluded.
+ * Frames arrive every ~50 ms, so a closure's true duration is only known to lie between
+ * first→last closed sample (lower bound) and last open→first reopened sample (upper bound).
+ * A candidate counts when that interval overlaps the plausible blink range.
+ */
 export class BlinkCounter {
   count = 0;
+  lastDip: Dip | null = null;
   private previous: number | null = null;
-  private start: number | null = null;
-  private armed = false;
+  private lastOpen: number | null = null;
+  private dip: {openBefore: number; firstClosed: number | null; lastClosed: number | null; lowest: number} | null = null;
   update(time: number, left: number | null, right: number | null) {
     if (!Number.isFinite(time)) {this.resetRun(); return;}
-    if (this.previous !== null && (time <= this.previous || time - this.previous > 150)) this.resetRun();
+    if (this.previous !== null && (time <= this.previous || time - this.previous > BLINK_RULE.maxFrameGapMs)) this.resetRun();
     this.previous = time;
     if (left === null || right === null || !Number.isFinite(left + right)) {this.resetRun(); return;}
-    if (left >= .6 && right >= .6) {
-      if (this.start !== null && time - this.start >= 80 && time - this.start <= 500) this.count++;
-      this.start = null; this.armed = true;
-    } else if (left <= .3 && right <= .3 && this.armed && this.start === null) {
-      this.start = time; this.armed = false;
+    const lessClosed = Math.max(left, right);
+    if (Math.min(left, right) >= BLINK_RULE.openAbove) {
+      if (this.dip) this.finishDip(time, this.dip);
+      this.dip = null; this.lastOpen = time;
+      return;
     }
-    if (this.start !== null && time - this.start > 500) this.start = null;
+    if (this.lastOpen === null) return; // Closure onset was not observed.
+    this.dip ??= {openBefore:this.lastOpen, firstClosed:null, lastClosed:null, lowest:lessClosed};
+    this.dip.lowest = Math.min(this.dip.lowest, lessClosed);
+    if (lessClosed <= BLINK_RULE.closeBelow) {this.dip.firstClosed ??= time; this.dip.lastClosed = time;}
+    if (this.dip.firstClosed !== null && time - this.dip.firstClosed >= BLINK_RULE.maxMs) {
+      this.lastDip = {result:'too-long', lowest:this.dip.lowest, minMs:time - this.dip.firstClosed, maxMs:null};
+      this.dip = null; this.lastOpen = null;
+    }
   }
-  resetRun() {this.start = null; this.previous = null; this.armed = false;}
+  private finishDip(reopened: number, dip: NonNullable<BlinkCounter['dip']>) {
+    if (dip.firstClosed === null || dip.lastClosed === null) {
+      this.lastDip = {result:'not-closed-enough', lowest:dip.lowest, minMs:null, maxMs:null}; return;
+    }
+    const minMs = dip.lastClosed - dip.firstClosed, maxMs = reopened - dip.openBefore;
+    const result: DipResult = maxMs < BLINK_RULE.minMs ? 'too-short' : minMs >= BLINK_RULE.maxMs ? 'too-long' : 'counted';
+    if (result === 'counted') this.count++;
+    this.lastDip = {result, lowest:dip.lowest, minMs, maxMs};
+  }
+  resetRun() {
+    if (this.dip) this.lastDip = {result:'interrupted', lowest:this.dip.lowest, minMs:null, maxMs:null};
+    this.dip = null; this.previous = null; this.lastOpen = null;
+  }
 }
 export type CalibrationMode = 'open' | 'closed';
 type EyePair = [number, number];

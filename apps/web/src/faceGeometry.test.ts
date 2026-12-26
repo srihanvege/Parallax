@@ -32,14 +32,39 @@ describe('blink candidates', () => {
     expect(b.count).toBe(1);
     b.update(200,.1,1); b.update(300,1,1); expect(b.count).toBe(1);
   });
-  it('rejects gaps, startup closure, long holds and short flicker', () => {
+  it('rejects gaps, startup closure, long holds and flicker that is provably short', () => {
     for (const sequence of [
       [[0,.1],[100,1]], [[0,1],[50,.1],[100,null],[150,1]],
-      [[0,1],[50,.1],[250,1]], [[0,1],[50,.1],[100,1]],
+      [[0,1],[50,.1],[250,1]],
+      // 100 fps: closure fully observed between open samples 10 ms before and after → at most 30 ms.
+      [[0,1],[10,1],[20,.1],[30,.1],[40,1]],
       [[0,1],[50,.1],[150,.1],[250,.1],[350,.1],[450,.1],[550,.1],[650,1]],
     ]) {
       const b=new BlinkCounter(); sequence.forEach(([t,v]) => b.update(t!,v,v)); expect(b.count).toBe(0);
     }
+  });
+  it('counts a normal blink sampled once while closed at 20 fps', () => {
+    // Open frames 100 ms apart bracket the closure, so it may have lasted up to 100 ms.
+    const b=new BlinkCounter(); b.update(0,1,1); b.update(50,.1,.1); b.update(100,1,1);
+    expect(b.count).toBe(1);
+    expect(b.lastDip).toMatchObject({result:'counted',lowest:.1,maxMs:100,minMs:0});
+  });
+  it('counts a blink whose partial closing and opening frames sit between thresholds', () => {
+    const b=new BlinkCounter();
+    [[0,1],[50,.5],[100,.2],[150,.45],[200,.9]].forEach(([t,v]) => b.update(t,v,v));
+    expect(b.count).toBe(1);
+  });
+  it('reports dips that never reach the closure threshold', () => {
+    const b=new BlinkCounter();
+    [[0,1],[50,.45],[100,.4],[150,.9]].forEach(([t,v]) => b.update(t,v,v));
+    expect(b.count).toBe(0);
+    expect(b.lastDip).toMatchObject({result:'not-closed-enough',lowest:.4});
+  });
+  it('uses the less-closed eye for bilateral dips', () => {
+    const b=new BlinkCounter();
+    b.update(0,1,1); b.update(50,.1,.5); b.update(100,1,1);
+    expect(b.count).toBe(0);
+    expect(b.lastDip).toMatchObject({result:'not-closed-enough',lowest:.5});
   });
 });
 describe('eye calibration', () => {
